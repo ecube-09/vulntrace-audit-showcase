@@ -2,8 +2,12 @@
 <p class="crumb"><a href="/inspect/{{ saved.snapshot_id }}">Snapshot {{ saved.snapshot_id }}</a> / Scan {{ saved.id }}</p>
 <div class="intro"><p class="kicker"><i></i> Static observation</p><h1>Scanner findings<span class="period">.</span></h1>
 <p class="lead">Ruff {{ r.version }} checked {{ r.scanned_files }} stored Python files. Each finding points to the source captured at this commit.</p></div>
-<section class="panel"><div class="sectionhead"><h2>Findings ({{ r.findings|length }})</h2><a href="/api/scans/{{ saved.id }}">Scan record ↗</a></div>
+<section class="panel"><div class="sectionhead"><h2>Findings ({{ saved.total }})</h2><a href="/api/scans/{{ saved.id }}">Scan record ↗</a></div>
 {% if r.advisories %}<p>Offline package-version checks: {% for a in r.advisories %}<a href="{{ a.url }}">{{ a.id }}</a>{% endfor %}. Matches identify affected declarations; they do not verify runtime behavior.</p>{% endif %}
-{% for f in r.findings[(page-1)*50:page*50] %}<div class="record"><small class="tag">{{ f.rule }}</small><h3>{{ f.message }}</h3><a href="/inspect/{{ saved.snapshot_id }}/source?{{ query({'path':f.path,'line':f.line}) }}"><code>{{ f.path }}:{{ f.line }}:{{ f.column }}</code> →</a></div>{% else %}<p>No findings on this page for this rule set.</p>{% endfor %}
-<div class="pager">{% if page>1 %}<a href="?page={{ page-1 }}">Previous page</a>{% endif %}{% if page*50<r.findings|length %}<a href="?page={{ page+1 }}">Next page</a>{% endif %}</div>
+{% for f in candidates.findings %}<article class="record" id="observation-{{ f.ordinal }}">
+<small>{{ f.rule_id }} · Review: {{ f.status }}</small><h3>{{ f.message }}</h3>
+<a href="/inspect/{{ saved.snapshot_id }}/source?{{ query({'path':f.path,'line':f.line_start}) }}"><code>{{ f.path }}:{{ f.line_start }}{% if f.column_start %}:{{ f.column_start }}{% endif %}</code> →</a>
+ · <a href="/findings/{{ f.id }}">Review finding #{{ f.id }}</a></article>
+{% else %}<p>No findings on this page for this rule set.</p>{% endfor %}
+<div class="pager">{% if page>1 %}<a href="?page={{ page-1 }}">Previous page</a>{% endif %}{% if candidates.next_after_ordinal is not none %}<a href="?page={{ page+1 }}">Next page</a>{% endif %}</div>
 <details><summary>Rules and coverage</summary><p>{{ r.rules|join(', ') }}</p><p>Skipped files: {{ r.skipped_files|join(', ') or 'None' }}</p><code>{{ r.git_commit }}</code></details></section>{% endblock %}

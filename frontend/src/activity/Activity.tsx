@@ -6,7 +6,7 @@ type Activity = {kind:string; ref:string; sid:number; at:string; title:string};
 type Comparison = {id:number; base_id:number; target_id:number; created_at:string; files:number; changes:number; requirements:number};
 type OverviewRecord = {comparisons:Comparison[]; counts:Record<string,number>; activity:Activity[];
   pending:{id:number;snapshot_id:number;rationale:string}[]; runs:{id:string;target_id:number}[]};
-const kinds = ["snapshot","comparison","note","review","verification","evidence","scan","assessment","report"];
+const kinds = ["snapshot","comparison","note","review","verification","evidence","scan","finding review","assessment","report"];
 const name = (s?:Snapshot) => s?.path.split("/").filter(Boolean).pop() || "Repository";
 const date = (s:string) => new Date(s).toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
 const snapshot = (records:Snapshot[], id:number) => records.find(s => s.id===id);
@@ -17,6 +17,10 @@ function eventLink(e:Activity) {
     case "note":return `${impactLink(Number(e.ref))}#notes`;
     case "comparison":return impactLink(Number(e.ref));
     case "scan":return `/scans/${e.ref}`;
+    case "finding review": {
+      const [finding,sequence]=e.ref.split(":");
+      return `/findings/${finding}?after_sequence=${Number(sequence)-1}#decision-${sequence}`;
+    }
     case "report":return `/reports/${e.ref}`;
     case "review":return `/api/mappings/${e.ref}`;
     case "verification":return `/verification?sid=${e.sid}&run=${e.ref}`;

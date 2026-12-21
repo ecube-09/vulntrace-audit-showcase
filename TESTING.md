@@ -253,3 +253,14 @@ This is not a visual gate pass or a WCAG certification.
   #2 has **327 static cross-module call sites**; this is not runtime evidence for Requests.
   Verified the old/new adapters diff and selected a cross-module edge on desktop and
   mobile. All ten graph/comparison checks at 320–1440 px had no document overflow or JS errors.
+
+## Candidate finding review
+
+With the `0011_backfill_candidates` migration and the scan review UI, **37 Python tests
+passed in 56.45s** with PostgreSQL, Docker and Edge enabled. The browser test opens a
+scan candidate, records an unresolved decision, rejects a stale submission from a
+second tab, and then records a confirmed decision. It follows the earlier decision
+from Investigation history and reopens the original source citation; the requirement
+without behavioral evidence still publishes as unverified. The finding page is
+included in the 320–1440 px overflow checks. All **7 frontend tests**, TypeScript,
+lint and the production build passed.

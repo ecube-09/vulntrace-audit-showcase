@@ -1,0 +1,36 @@
+{% extends "base.html" %}{% block content %}
+{% set f = finding %}
+<p class="crumb"><a href="/inspect/{{ f.snapshot_id }}">Snapshot {{ f.snapshot_id }}</a> /
+<a href="/scans/{{ f.scan_id }}?page={{ (f.ordinal-1)//50+1 }}#observation-{{ f.ordinal }}">Scan {{ f.scan_id }}</a> / Finding {{ f.id }}</p>
+<div class="intro"><h1>{{ f.rule_id }}</h1><p class="lead">{{ f.message }}</p>
+<a href="/inspect/{{ f.snapshot_id }}/source?{{ query({'path':f.path,'line':f.line_start}) }}"><code>{{ f.path }}:{{ f.line_start }}</code> →</a></div>
+
+<section class="panel"><h2>Finding review</h2>
+<p>Current decision: <strong>{{ f.status }}</strong> · sequence {{ f.sequence }}</p>
+<p>This decision concerns the scanner observation. It does not change a test result or requirement assessment.</p>
+<form class="formpanel" data-json="/api/findings/{{ f.id }}/reviews"
+      data-return="/findings/{{ f.id }}?after_sequence={{ (f.sequence//review_size)*review_size }}#decision-{{ f.sequence+1 }}">
+<input type="hidden" name="expected_sequence" value="{{ f.sequence }}">
+<label for="finding-status">Decision</label><select id="finding-status" name="status" required><option value="">Choose a decision</option>
+{% for status in ['confirmed','rejected','unresolved'] if status != f.status %}<option value="{{ status }}">{{ status|capitalize }}</option>{% endfor %}
+</select>
+<label>Reviewer<input name="actor" maxlength="160" required></label>
+<label>Rationale<textarea name="rationale" maxlength="4000" required></textarea></label>
+<button class="btn">Save finding review</button><output aria-live="polite"></output>
+</form><a href="/findings/{{ f.id }}">Reload current decision</a></section>
+
+<section class="panel"><h2>Decision history</h2>
+{% for review in reviews %}<article class="record" id="decision-{{ review.sequence }}">
+<h3>#{{ review.sequence }} · {{ review.status }}</h3><small>{{ review.actor }} · <time>{{ review.reviewed_at }}</time></small>
+<p>{{ review.rationale }}</p></article>
+{% else %}<p>{{ 'No reviews recorded.' if f.sequence == 0 else 'No decisions after this sequence.' }}</p>{% endfor %}
+<div class="pager">{% if after_sequence %}<a href="?after_sequence={{ [0, after_sequence-review_size]|max }}">Earlier decisions</a>{% endif %}
+{% if next_after_sequence is not none %}<a href="?after_sequence={{ next_after_sequence }}">Later decisions</a>{% endif %}</div></section>
+
+<section class="panel"><h2>Scanner provenance</h2>
+<p>{{ f.analyzer }} {{ f.analyzer_version }} · {{ f.kind }} · Severity: {{ f.severity or 'not reported' }}</p>
+<p>Commit: <code>{{ f.git_commit }}</code></p><p>Source digest: <code>{{ f.source_sha256 }}</code></p>
+<p>Finding fingerprint: <code>{{ f.fingerprint }}</code></p>
+<details><summary>Scanner record ({{ f.raw_format }})</summary><pre class="source" tabindex="0">{{ f.raw|tojson(indent=2) }}</pre></details>
+<a href="/api/findings/{{ f.id }}">Finding JSON</a></section>
+{% endblock %}

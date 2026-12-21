@@ -442,6 +442,29 @@ def test_browser_intake_review_scan_and_report(pg, tmp_path, monkeypatch):
             page.get_by_role("heading",name="owner v1").wait_for()
             page.goto(snapshot_url)
             page.get_by_role("button", name="Run static scan").click()
+            page.get_by_role("link", name="Review finding #").click()
+            finding_url = page.url
+            other = browser.new_page()
+            other.goto(finding_url)
+
+            def save_decision(tab, status):
+                tab.get_by_label("Decision", exact=True).select_option(status)
+                tab.get_by_label("Reviewer", exact=True).fill("scanner reviewer")
+                tab.get_by_label("Rationale").fill("Checked the stored source")
+                tab.get_by_role("button", name="Save finding review").click()
+
+            save_decision(page, "unresolved")
+            page.get_by_role("heading", name="#1 · unresolved").wait_for()
+            save_decision(other, "confirmed")
+            other.get_by_text("Stale or redundant finding review", exact=False).wait_for()
+            other.close()
+            save_decision(page, "confirmed")
+            page.get_by_role("heading", name="#2 · confirmed").wait_for()
+            page.goto(url + "/history?kind=finding%20review")
+            page.get_by_role("link", name="F821 unresolved by scanner reviewer").click()
+            assert page.url.endswith("#decision-1")
+            page.get_by_role("link", name="Scan 1", exact=True).click()
+            page.get_by_text("Review: confirmed", exact=False).first.wait_for()
             page.get_by_role("link", name="ledger.py:1:").click()
             page.locator("pre.source .selected").wait_for()
             assert "missing_total" in page.locator("pre.source").inner_text()
@@ -461,7 +484,7 @@ def test_browser_intake_review_scan_and_report(pg, tmp_path, monkeypatch):
             assert "missing_total" in page.locator(".repo-code-line").all_text_contents()[0]
             for width in (320,390,768,1024,1440):
                 page.set_viewport_size({"width":width,"height":900})
-                for path in ["/", "/intake", "/reports", "/reports/1", "/inspect/1", "/scans/1"]:
+                for path in ["/", "/intake", "/reports", "/reports/1", "/inspect/1", "/scans/1", "/findings/1"]:
                     page.goto(url+path)
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (path,width)
             assert not errors

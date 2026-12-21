@@ -142,7 +142,7 @@ function StaticScan({history,sid}: {history:LoadedHistory;sid:number}) {
   return <section className="panel"><h2>Target static scan</h2>
     {history.error || scan.error ? <p role="alert">{history.error || scan.error} <button onClick={history.error ? history.retry : scan.retry}>Retry scan</button></p>
       : history.loading || scan.loading ? <p>Loading scan…</p> : !data ? <p>No saved scan on snapshot #{sid}.</p>
-      : <><p><a href={`/api/scans/${id}`}>Scan #{id}</a> / {data.scanner} {data.version} / {data.scanned_files} files / {data.findings.length} findings</p>
+      : <><p><a href={`/scans/${id}`}>Scan #{id}</a> / {data.scanner} {data.version} / {data.scanned_files} files / {data.findings.length} findings</p>
         {data.findings.slice(page*6,page*6+6).map((f,i) => <p key={page*6+i}><strong>{f.rule}</strong> {f.message} <a href={f.citation}>{f.path}:{f.line}</a></p>)}
         <Pager page={page} size={6} count={data.findings.length} change={setPage}/></>}
   </section>

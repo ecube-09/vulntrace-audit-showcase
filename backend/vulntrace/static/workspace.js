@@ -27,6 +27,7 @@ document.addEventListener("submit", async (event) => {
     } else if (form.hasAttribute("data-json") || form.hasAttribute("data-review")) {
       const fields = Object.fromEntries(new FormData(form));
       url = form.dataset.json;
+      if ("expected_sequence" in fields) fields.expected_sequence = Number(fields.expected_sequence);
       if ("destination" in fields) {
         fields.dependency_id = Number(fields.dependency_id);
         if (fields.destination) {
@@ -50,6 +51,10 @@ document.addEventListener("submit", async (event) => {
     const data = await response.json();
     if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request rejected. Check the inputs.");
     if (form.id === "upload" || form.hasAttribute("data-git-import")) location.assign(`/inspect/${data.snapshot_id}`);
+    else if (form.dataset.return) {
+      history.replaceState(null, "", form.dataset.return);
+      location.reload();
+    }
     else if (form.dataset.next) location.assign(form.dataset.next + data.id);
     else {
       location.hash = form.dataset.assess ? "evidence" : "graph";

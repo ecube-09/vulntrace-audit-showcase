@@ -44,6 +44,9 @@ EVENTS = """
     UNION ALL SELECT 'verification',id::text,target_id,created_at,'Verification run recorded' FROM verification_runs
     UNION ALL SELECT 'evidence',id::text,snapshot_id,recorded_at,'Test observation: '||outcome FROM evidence
     UNION ALL SELECT 'scan',id::text,snapshot_id,created_at,'Static scan recorded' FROM scans
+    UNION ALL SELECT 'finding review',r.finding_id::text||':'||r.sequence,f.snapshot_id,r.reviewed_at,
+        f.rule_id||' '||r.status||' by '||r.actor FROM candidate_reviews r
+        JOIN candidate_findings f ON f.id=r.finding_id
     UNION ALL SELECT 'assessment',id::text,target_id,created_at,'Assessment saved' FROM assessments
     UNION ALL SELECT 'report',r.id::text,a.target_id,r.created_at,'Assurance report published'
         FROM assurance_reports r JOIN assessments a ON a.id=r.assessment_id

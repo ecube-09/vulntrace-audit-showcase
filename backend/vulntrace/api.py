@@ -331,7 +331,18 @@ def create_app(engine: Engine | None = None) -> FastAPI:
 
     @app.get("/scans/{scan_id}", response_class=HTMLResponse)
     def scan_view(scan_id: graph.ID, c: DB, page: graph.ID = 1):
-        return inspector.render("scan", title=f"Static scan {scan_id}", saved=scan_record(scan_id, c), page=page)
+        size = 50
+        saved = graph.one(c, """SELECT id,snapshot_id,report - 'findings' AS report,
+            jsonb_array_length(report->'findings') AS total FROM scans WHERE id=:id""", id=scan_id)
+        candidates = findings.list_for_scan(c, scan_id, (page - 1) * size, size)
+        return inspector.render("scan", title=f"Static scan {scan_id}", saved=saved, page=page,
+                                candidates=candidates)
+
+    @app.get("/findings/{finding_id}", response_class=HTMLResponse)
+    def finding_view(finding_id: graph.ID, c: DB, after_sequence: findings.Cursor = 0):
+        return inspector.render("finding", title=f"Finding {finding_id}",
+                                **findings.read(c, finding_id, after_sequence),
+                                after_sequence=after_sequence, review_size=findings.REVIEW_PAGE_SIZE)
 
     return app
 

@@ -1,11 +1,11 @@
 # VulnTrace
 
-Repository-level security assurance for Python. Deterministic verification supplies evidence;
+Repository-level security assurance for Python, JavaScript, TypeScript and Go. Deterministic verification supplies evidence;
 AI may explain it but cannot establish assurance. A changed implementation is not a failed invariant.
 
 Current deliverable: milestones 1–7. Import Git commits or ZIP snapshots, compare changes,
-scan Python source, run reviewed Pytest checks in isolated containers, and publish cited reports.
-Trusted external Pytest results can also be imported. Neither a source change nor a dependency
+scan stored source, run reviewed Pytest checks in isolated containers, and publish cited reports.
+Trusted single-case JUnit results can also be imported; see the [language matrix](README.md#what-it-has-achieved). Neither a source change nor a dependency
 trace establishes that a requirement failed.
 
 ## Local setup

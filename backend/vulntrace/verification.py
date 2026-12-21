@@ -60,6 +60,8 @@ def selection(target: impact.Inventory, affected: list[dict], base: impact.Inven
             reason = None
             if cid not in reviewed:
                 reason = "Target test mapping needs review"
+            elif not path.endswith(".py"):
+                reason = "Local execution supports pytest only; import single-case JUnit evidence for this test"
             elif not evidence.has_implementation(deps, test):
                 reason = "No reviewed implementation dependency"
             elif any(len(target.groups[tuple(d["key"])]) != 1 or not d["fingerprint"]

@@ -18,7 +18,7 @@
 <div class="pager">{% if page>1 %}<a href="?{{ query({'q':q,'page':page-1}) }}#components">Previous page</a>{% endif %}{% if page*50<total %}<a href="?{{ query({'q':q,'page':page+1}) }}#components">Next page</a>{% endif %}</div></section>
 <section class="panel" id="investigation"><div class="sectionhead"><h2>Static investigations</h2>
 <form data-action="/api/snapshots/{{ snap.id }}/scans" data-next="/scans/"><button class="btn">Run static scan</button><output aria-live="polite"></output></form></div>
-{% for s in scans %}<a class="entry" href="/scans/{{ s.id }}"><b>Scan {{ s.id }}</b><span>Ruff {{ s.version }}</span><span>Read findings →</span></a>{% else %}<p>No scan recorded. Scan the stored Python files for findings with source citations.</p>{% endfor %}</section>
+{% for s in scans %}<a class="entry" href="/scans/{{ s.id }}"><b>Scan {{ s.id }}</b><span>{{ s.scanner }}</span><span>Read findings →</span></a>{% else %}<p>No scan recorded. Scan the stored source files for findings with source citations.</p>{% endfor %}</section>
 <section class="panel" id="evidence"><h2>Verification evidence</h2><p>Run reviewed tests from the CLI. Use the runner environment digest to assess which results apply.</p>
 <pre>uv run vulntrace verify {{ snap.id }}</pre>
 {% for r in runs %}<a class="entry" href="/api/verification-runs/{{ r.id }}"><b>Verification run</b><code>{{ r.id }}</code><span>Read record →</span></a>{% endfor %}

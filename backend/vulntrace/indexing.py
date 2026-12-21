@@ -1,7 +1,10 @@
 """Syntax-only index. Never imports the inspected repository."""
 import ast
 from dataclasses import dataclass, field
+from hashlib import sha256
 from pathlib import PurePosixPath
+
+from . import languages
 
 
 @dataclass(frozen=True)
@@ -107,7 +110,43 @@ class Visitor(ast.NodeVisitor):
     visit_AsyncFunctionDef = visit_FunctionDef
 
 
+def index_grammar(lang: str, path: str, content: bytes) -> Index:
+    try:
+        root = languages.syntax(lang, content)
+    except ValueError as exc:
+        return Index(warnings=[f"not indexed: {exc}"])
+    result = Index()
+    todo = [(root, "")]
+    while todo:
+        node, scope = todo.pop()
+        decl = languages.declaration(node, lang)
+        test = languages.test_name(node, path)
+        entries = [decl] if decl else []
+        if test:
+            entries.append(("test_candidate", test))
+        child_scope = scope
+        for kind, name in entries:
+            qualified = f"{scope}.{name}" if scope else name
+            # Names (including arbitrary test titles) are part of a PostgreSQL index key.
+            if len(qualified.encode()) > 1024:
+                return Index(warnings=["not indexed: qualified declaration exceeds 1024 bytes"])
+            details = {"language": lang, "fingerprint": sha256(node.text).hexdigest()}
+            if kind == "import":
+                details["target"] = name
+            elif kind in {"function", "class", "type"}:
+                child_scope = qualified
+            result.entities.append(Entity(kind, qualified, node.start_point.row + 1,
+                                          node.end_point.row + 1, node.start_point.column, details))
+        todo.extend((child, child_scope) for child in reversed(node.named_children))
+    return result
+
+
 def index_source(path: str, content: bytes) -> Index:
+    lang = languages.language(path)
+    if lang in languages.GRAMMARS:
+        return index_grammar(lang, path, content)
+    if lang != "python":
+        return Index(warnings=["unsupported source language"])
     visitor = Visitor(path)
     try:
         visitor.visit(ast.parse(content, filename=path))

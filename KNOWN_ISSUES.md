@@ -3,8 +3,8 @@
 - Input is a local, operator-selected Git worktree or bounded ZIP. Bare repositories, branches
   as input, remote URLs, submodule contents and non-UTF-8 indexed paths are unsupported.
   The canonical path is repository identity; moving/cloning creates a new identity.
-- Only `.py` files are indexed. Caps: 4 MiB Git tree listing, 2,000 indexable entries,
-  1 MiB per Python blob and 32 MiB Python source per snapshot. Reimports reread and
+- Python, JavaScript/JSX, TypeScript/TSX and Go share the same intake limits: 4 MiB Git tree listing, 2,000 indexable entries,
+  1 MiB per indexed blob and 32 MiB indexed source per snapshot. Reimports reread and
   parse inputs before the unique key suppresses duplicate publication.
 - AST declarations are syntax observations, not runtime resolution. Router mount prefixes,
   computed imports, conditional registration, middleware, pytest plugins and fixtures
@@ -23,12 +23,13 @@
 - Review coverage is manual and may be incomplete. Trace consults current decisions for
   one snapshot and returns one witness per reachable revision, not all possible paths
   or a time-travel graph. All review events remain inspectable.
-- Impact is limited by reviewed dependencies and static Python syntax. Dynamic dispatch,
+- Non-Python declaration fingerprints cover their exact source spans. All non-Python code remains in the conservative runtime-input inventory: even a formatting change can invalidate earlier evidence. Only Python has static call resolution and runtime dispatch capture. Web import edges require an exact relative source path; there is no bundler or Go package resolution.
+- Impact is limited by reviewed dependencies and static syntax. Dynamic dispatch,
   undeclared dependencies, external services and dependencies on documentation are not
   inferred. Ancillary runtime inputs require locally readable Git objects. Broad config
   changes are conservative; an empty result is not a claim of complete coverage.
-- External evidence assumes a trusted reporter and an accurate runner digest. One
-  non-parametrized Pytest JUnit case per import, with default classname naming. A killed
+- External evidence assumes a trusted reporter and an accurate runner digest. Import one
+  JUnit case, using pytest classname naming for Python or the exact file/name pair for another supported language. A killed
   run that produced no XML cannot establish a result. Changed check names must be
   reviewed; selecting a new baseline is an explicit operator choice. Assessment is
   relative to the two named snapshots, not an automatic search over Git ancestry.
@@ -51,10 +52,11 @@
   patterns. A clean scan does not establish functional correctness, coverage of authorization
   logic, or deployment security. No production services are contacted.
 - ZIP limits: 16 MiB compressed, 32 MiB expanded, 4,000 entries, 8 MiB per file, plus the
-  Python limits above. Stored/deflated regular files only. Enclosing directories are retained;
+  source index limits above. Stored/deflated regular files only. Enclosing directories are retained;
   ZIP versions must use consistent layouts and the same collection to compare meaningfully.
   Collection names are case-insensitive. The archive store uses POSIX file locks.
-- Scans run locally against stored Python, with a fixed Python 3.12 lint target, normalized
+- JavaScript/TypeScript scans recognize direct `eval` calls; Go scans recognize the literal field `InsecureSkipVerify: true`. These are syntax observations, not type resolution or runtime findings. Malformed UTF-8 or syntax is skipped rather than passed through Ruff.
+- Ruff runs locally against stored Python, with a fixed Python 3.12 lint target, normalized
   temporary filenames, no repository settings or suppressions, 60 seconds and 4 MiB of
   diagnostics per invocation. Encoding failures and unavailable blobs are listed as skipped.
   An MCP client chooses its own model and data-sharing policy; citations ground explanations

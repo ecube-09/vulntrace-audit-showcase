@@ -13,13 +13,14 @@ import zlib
 
 from sqlalchemy import Engine, text
 
+from .languages import language
 from .store import import_commit
 
 
 def members(raw: bytes) -> list[tuple[str, bytes, bytes]]:
     files = []
     entries, paths = set(), {}
-    total = python_files = 0
+    total = indexed_files = 0
     try:
         with ZipFile(BytesIO(raw)) as archive:
             if len(archive.infolist()) > 4000:
@@ -48,10 +49,10 @@ def members(raw: bytes) -> list[tuple[str, bytes, bytes]]:
                 if item.file_size > 8 << 20 or total > 32 << 20:
                     raise ValueError("ZIP exceeds 8 MiB/member or 32 MiB expanded")
                 if not directory:
-                    if name.endswith(".py"):
-                        python_files += 1
-                        if python_files > 2000 or item.file_size > 1 << 20:
-                            raise ValueError("Python index limit: 2000 files, 1 MiB/file")
+                    if language(name):
+                        indexed_files += 1
+                        if indexed_files > 2000 or item.file_size > 1 << 20:
+                            raise ValueError("Source index limit: 2000 files, 1 MiB/file")
                     with archive.open(item) as stream:
                         content = stream.read(item.file_size + 1)
                     if len(content) != item.file_size:

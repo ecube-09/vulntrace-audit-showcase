@@ -6,7 +6,7 @@
 {% for check in v.checks %}<p><code>{{ check.test|join(' · ') }}</code> · {{ check.state }}
 {% if check.evidence_id %}<a href="/api/evidence/{{ check.evidence_id }}">Evidence {{ check.evidence_id }}</a> · {{ check.basis|replace('_',' ') }}{% endif %}</p>
 {% for reason in check.reasons %}<p>{{ reason }}</p>{% endfor %}{% endfor %}</div>{% else %}<p>No invariant revisions recorded.</p>{% endfor %}</section>
-<section class="panel"><h2>Static observations</h2>{% for s in r.static_scans %}<a class="entry" href="/scans/{{ s.id }}"><b>Scan {{ s.id }}</b><span>{{ s.findings }} findings</span><span>Ruff {{ s.version }} →</span></a>{% else %}<p>No static scan was attached at publication.</p>{% endfor %}</section>
+<section class="panel"><h2>Static observations</h2>{% for s in r.static_scans %}<a class="entry" href="/scans/{{ s.id }}"><b>Scan {{ s.id }}</b><span>{{ s.findings }} findings</span><span>Open scan →</span></a>{% else %}<p>No static scan was attached at publication.</p>{% endfor %}</section>
 <section class="panel"><h2>Provenance</h2><p><a href="{{ r.assessment_citation }}">Saved assessment {{ saved.assessment_id }}</a> · <a href="/inspect/{{ r.target_id }}">Target snapshot {{ r.target_id }}</a></p><p class="meta">Environment <code>{{ r.environment_digest }}</code></p>
 {% for run in r.related_runs_at_publication %}<p><a href="{{ run.citation }}">Verification run {{ run.id[:8] }}</a>{% if run.impact_id %} · <a href="{{ run.impact_citation }}">Impact report {{ run.impact_id }}</a>{% endif %}</p>{% endfor %}</section>
 {% endblock %}

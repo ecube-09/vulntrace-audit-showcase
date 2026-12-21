@@ -45,11 +45,14 @@ def junit(run: ImportedRun, test: graph.Row) -> str:
         suites = []
     cases = list(root.iter("testcase"))
     if len(suites) != 1 or len(cases) != 1 or cases[0] not in suites[0].findall("testcase"):
-        raise graph.Conflict("Supply one Pytest JUnit suite containing exactly one executed check")
+        raise graph.Conflict("Supply one JUnit suite containing exactly one executed check")
     case = cases[0]
-    module = test["path"][:-3].replace("/", ".")
-    expected = module + "." + test["qualified_name"]
-    if f"{case.get('classname')}.{case.get('name')}" != expected:
+    if test["path"].endswith(".py"):
+        module = test["path"][:-3].replace("/", ".")
+        matches = f"{case.get('classname')}.{case.get('name')}" == module + "." + test["qualified_name"]
+    else:
+        matches = case.get("file") == test["path"] and case.get("name") == test["qualified_name"]
+    if not matches:
         raise graph.Conflict("JUnit testcase does not match the selected test occurrence")
     failure = case.find("failure")
     if (suites[0].get("tests") != "1" or case.find("error") is not None or case.find("skipped") is not None
@@ -59,6 +62,8 @@ def junit(run: ImportedRun, test: graph.Row) -> str:
     if failure is None and run.exit_code == 0 and suites[0].get("failures") == "0":
         return "passed"
     if failure is not None and run.exit_code == 1 and suites[0].get("failures") == "1":
+        if not test["path"].endswith(".py"):
+            return "failed" if failure.get("type") == "AssertionError" else "inconclusive"
         marker = case.find("./properties/property[@name='vulntrace.call-exception']")
         if marker is not None:
             return "failed" if marker.get("value") == "assertion" else "inconclusive"
@@ -69,6 +74,11 @@ def junit(run: ImportedRun, test: graph.Row) -> str:
 
 def identity(e: graph.Row) -> impact.Key:
     return (e["path"], e["kind"], e["qualified_name"])
+
+
+def fingerprint_algorithm(inv: impact.Inventory) -> str:
+    indexer = inv.snapshot["index_version"]
+    return indexer if indexer.startswith("polyglot-") else impact.FINGERPRINT_ALGORITHM
 
 
 def signature(inv: impact.Inventory, edge: graph.Row) -> list:
@@ -94,7 +104,7 @@ def read(c: Connection, eid: int) -> graph.Row:
 
 
 def has_implementation(deps: graph.Row, test: graph.Row) -> bool:
-    return any(d["key"][1] in {"function", "class", "route"} and
+    return any(d["key"][1] in {"function", "class", "type", "route"} and
                (d["key"][0], d["key"][2]) != (test["path"], test["qualified_name"])
                for d in deps["components"])
 
@@ -125,10 +135,12 @@ def ingest(c: Connection, sid: int, run: ImportedRun) -> graph.Row:
     if (test is None or test["kind"] != "test_candidate"
             or not any(d["component_id"] == run.test_id for d in deps["components"])):
         raise graph.Conflict("Test needs a confirmed path to this invariant revision at this snapshot")
+    if len(inv.groups[identity(test)]) != 1:
+        raise graph.Conflict("JUnit testcase needs an unambiguous indexed test name")
     if not has_implementation(deps, test):
         raise graph.Conflict("Map an implementation dependency before recording evidence")
     deps.update(runtime_inputs=inv.inputs, test_file_digest=inv.files[test["path"]],
-                algorithm=impact.FINGERPRINT_ALGORITHM, test_key=list(identity(test)))
+                algorithm=fingerprint_algorithm(inv), test_key=list(identity(test)))
     inserted = graph.rows(c, """INSERT INTO evidence(snapshot_id,repository_id,invariant_id,version,test_id,
         run_id,actor,executed_at,environment_digest,outcome,report_xml,report_digest,request_digest,dependencies,
         exit_code) VALUES (:sid,:repo,:invariant_id,:version,:test_id,:run_id,:actor,:executed_at,
@@ -148,7 +160,7 @@ def validity(row: graph.Row, origin: impact.Inventory, target: impact.Inventory,
     """A result remains an observation forever; only its applicability is evaluated."""
     pinned = row["dependencies"]
     reasons = []
-    if pinned["algorithm"] != impact.FINGERPRINT_ALGORITHM:
+    if pinned["algorithm"] != fingerprint_algorithm(target):
         reasons.append("fingerprint algorithm differs")
     if row["environment_digest"] != env:
         reasons.append("runner environment differs")

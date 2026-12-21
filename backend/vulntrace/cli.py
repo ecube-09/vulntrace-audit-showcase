@@ -20,7 +20,7 @@ def main() -> int:
     zipped = sub.add_parser("import-zip", help="Index a bounded ZIP as a synthetic commit")
     zipped.add_argument("archive", type=Path)
     zipped.add_argument("--collection", required=True, help="Use the same name for versions of one project")
-    scan = sub.add_parser("scan", help="Run pinned static checks against stored Python source")
+    scan = sub.add_parser("scan", help="Run language-specific static checks against stored source")
     scan.add_argument("snapshot_id", type=int)
     report = sub.add_parser("report", help="Publish a cited report for a saved assessment")
     report.add_argument("assessment_id", type=int)

@@ -12,7 +12,7 @@ type Declaration = {
   line_start: number;
   line_end: number;
 };
-type FileRecord = { path: string; sha256: string | null };
+type FileRecord = { path: string; sha256: string | null; language: string | null; diagnostics: string[] };
 type Excerpt = { start_line: number; line: number; lines: string[]; citation: string;total_lines:number;truncated:boolean };
 const repoUrl = (repo: number) => `/repositories?repo=${repo}`;
 const snapshotUrl = (sid: number) => `/repositories?sid=${sid}`;
@@ -115,6 +115,8 @@ function Explorer({ snapshot, component, requestedFile }: { snapshot: Snapshot; 
       </aside>
       {path && <div className="repo-file">
         <h3>{path}</h3>
+        {file?.language && <p>Source language: {file.language}</p>}
+        {file?.diagnostics?.map((warning, i) => <p key={i}>Index diagnostic: {warning}</p>)}
         {file?.sha256 && <details><summary>File digest</summary><code>SHA-256: {file.sha256}</code></details>}
         <h4>Declarations</h4>
         {declarations.length ? <ul className="repo-declarations">{declarations.map(c =>

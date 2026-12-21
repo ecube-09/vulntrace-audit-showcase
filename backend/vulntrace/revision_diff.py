@@ -36,7 +36,7 @@ def read(c, report_id, path):
         if file["content"] is None:
             raise graph.Conflict("File was indexed without retained source bytes")
         try:
-            source = investigation.decode(bytes(file["content"]))
+            source = investigation.decode(bytes(file["content"]), location)
         except (ValueError, SyntaxError, LookupError) as exc:
             raise graph.Conflict("Stored file encoding cannot be decoded") from exc
         split = source.splitlines(keepends=True)

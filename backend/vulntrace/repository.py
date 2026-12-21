@@ -8,6 +8,8 @@ import re
 import subprocess
 import tarfile
 
+from .languages import SOURCE_SUFFIXES
+
 
 class IndexErrorDetail(ValueError):
     """An input cannot be safely or consistently indexed."""
@@ -67,7 +69,7 @@ def read_revision(root: Path, commit: str) -> Revision:
             continue
         header, raw_path = entry.split(b"\t", 1)
         mode, kind, oid, size = header.split()
-        if not raw_path.endswith(b".py") and kind != b"commit":
+        if not raw_path.endswith(SOURCE_SUFFIXES) and kind != b"commit":
             continue
         try:
             path = raw_path.decode("utf-8")
@@ -81,7 +83,7 @@ def read_revision(root: Path, commit: str) -> Revision:
         length = int(size)
         total += length
         if length > 1 << 20 or total > 32 << 20:
-            raise IndexErrorDetail("Python source exceeds 1 MiB/file or 32 MiB/snapshot")
+            raise IndexErrorDetail("Indexed source exceeds 1 MiB/file or 32 MiB/snapshot")
         data = _git(root, length, "cat-file", "blob", oid.decode("ascii"))
         if len(data) != length:
             raise IndexErrorDetail("Git blob size mismatch")

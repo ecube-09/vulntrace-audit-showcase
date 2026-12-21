@@ -264,3 +264,17 @@ from Investigation history and reopens the original source citation; the require
 without behavioral evidence still publishes as unverified. The finding page is
 included in the 320–1440 px overflow checks. All **7 frontend tests**, TypeScript,
 lint and the production build passed.
+
+## Mixed-language repositories
+
+With schema `0012_scan_analyzers`, **42 backend tests passed** with PostgreSQL, Docker and
+Edge enabled. All **7 frontend tests**, type checking, lint and the production build passed.
+`tests/integration/test_polyglot.py` exercises both intake paths:
+
+- A mixed ZIP contains Python, JS, TS, TSX and Go, plus malformed source. Assertions check
+  declaration names, an exact relative import, skipped files, scan deduplication and the
+  originating analyzer and source digest of each candidate.
+- Two Git commits change a Go receiver method. A reviewed `TestPolicy` accepts matching
+  single-case JUnit fixtures and rejects the wrong path. The local runner explicitly blocks
+  that test. The target comparison identifies the changed method and the earlier result
+  becomes stale. These fixtures test evidence ingestion, not Go test execution.

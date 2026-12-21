@@ -11,7 +11,7 @@ from typing import Literal
 
 from sqlalchemy import Connection, text
 
-from . import graph, lineage
+from . import graph, languages, lineage
 from .repository import IndexErrorDetail, tree_inputs
 
 
@@ -85,7 +85,8 @@ class Inventory:
 
 def inventory(c: Connection, sid: int) -> Inventory:
     snap = graph.snapshot(c, sid)
-    entities = graph.rows(c, """SELECT component_id,path,kind,qualified_name,line_start,line_end,column_start
+    entities = graph.rows(c, """SELECT component_id,path,kind,qualified_name,line_start,line_end,column_start,
+                               details->>'fingerprint' AS stored_fingerprint
                                FROM entity_versions WHERE snapshot_id=:s ORDER BY component_id""", s=sid)
     files = graph.rows(c, """SELECT f.path,f.sha256,f.diagnostics,b.content FROM source_files f
                             LEFT JOIN source_blobs b USING(sha256) WHERE snapshot_id=:s ORDER BY f.path""", s=sid)
@@ -99,7 +100,7 @@ def inventory(c: Connection, sid: int) -> Inventory:
             if f["content"] is not None:
                 raw = bytes(f["content"])
                 samples[path] = lineage.line_sample(raw)
-                positions[path] = parsed(raw)
+                positions[path] = parsed(raw) if languages.language(path) == "python" else ({}, "", "", {})
             else:
                 positions[path] = ({}, "", "", {})
         except (ValueError, SyntaxError, RecursionError, UnicodeError):
@@ -115,7 +116,7 @@ def inventory(c: Connection, sid: int) -> Inventory:
         parts = [context, body]
         if e["kind"] == "test_candidate":
             parts.append(helpers)
-        e["fingerprint"] = digest(parts) if body else None
+        e["fingerprint"] = e.pop("stored_fingerprint") or (digest(parts) if body else None)
         groups[e["path"], e["kind"], e["qualified_name"]].append(e)
         by_id[e["component_id"]] = e
     root = graph.one(c, "SELECT path FROM repositories WHERE id=:r", r=snap["repository_id"])
@@ -236,7 +237,8 @@ def compare(base: Inventory, target: Inventory) -> graph.Row:
                     entry.setdefault("moved_base_tests", {})[str(cid)] = matches[0]["component_id"]
         entry["target_test_candidates"] = sorted(candidates)
         checks.append(entry)
-    return {"algorithm": ALGORITHM, "base_commit": base.snapshot["git_commit"],
+    algorithm = "polyglot-moves-v1" if base.snapshot["index_version"].startswith("polyglot-") else ALGORITHM
+    return {"algorithm": algorithm, "base_commit": base.snapshot["git_commit"],
             "target_commit": target.snapshot["git_commit"], "changes": changes,
             "changed_files": sorted(p for p in base.files.keys() | target.files.keys()
                                     if p not in base.files or p not in target.files or base.files[p] != target.files[p]),

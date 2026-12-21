@@ -3,8 +3,9 @@
 import ast
 from collections import Counter, defaultdict
 from pathlib import PurePosixPath
+import posixpath
 
-from . import graph
+from . import graph, languages
 
 
 def module_name(path):
@@ -155,8 +156,10 @@ def import_bindings(tree, path):
 def observe(files, components, limit=20000):
     modules = defaultdict(list)
     declarations = defaultdict(list)
+    web_files = {p for p, content in files if content is not None and languages.language(p) in {"javascript", "typescript", "tsx"}}
     for path, _ in files:
-        modules[module_name(path)].append(path)
+        if languages.language(path) == "python":
+            modules[module_name(path)].append(path)
     for item in components:
         declarations[item["path"]].append(item)
     edges, skipped = [], []
@@ -164,7 +167,7 @@ def observe(files, components, limit=20000):
     imports = {}
     exported = {}
     for path, content in files:
-        if content is None:
+        if content is None or languages.language(path) != "python":
             continue
         try:
             tree = ast.parse(content)
@@ -228,7 +231,8 @@ def observe(files, components, limit=20000):
             )
 
     for path, content in files:
-        if path not in module_counts:
+        python = languages.language(path) == "python"
+        if content is None or (python and path not in module_counts):
             skipped.append(path)
             continue
         funcs, classes = defaultdict(list), defaultdict(list)
@@ -236,10 +240,17 @@ def observe(files, components, limit=20000):
             kind, name = item["kind"], item["qualified_name"]
             if kind == "function":
                 funcs[name].append(item)
-            elif kind == "class":
+            elif kind in {"class", "type"}:
                 classes[name].append(item)
             elif kind == "import":
-                other = local_module(path, item["details"], modules)
+                target = item["details"]["target"]
+                other = None
+                if python:
+                    other = local_module(path, item["details"], modules)
+                elif path in web_files and target.startswith(("./", "../")):
+                    resolved = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
+                    if resolved in web_files:
+                        other = resolved
                 if other:
                     add("imports", "file:" + path, "file:" + other, path, item["line_start"])
         for item in declarations[path]:
@@ -252,6 +263,10 @@ def observe(files, components, limit=20000):
                     path,
                     item["line_start"],
                 )
+        if not python:
+            if len(edges) >= limit:
+                return {"edges": edges, "limited": True, "skipped": skipped}
+            continue
         try:
             tree = ast.parse(content)
         except (ValueError, SyntaxError, RecursionError):
@@ -281,14 +296,18 @@ def inventory(c, sid):
     graph.snapshot(c, sid)
     files = graph.rows(
         c,
-        """SELECT path,content FROM source_files LEFT JOIN source_blobs USING(sha256)
+        """SELECT path,content,diagnostics FROM source_files LEFT JOIN source_blobs USING(sha256)
         WHERE snapshot_id=:sid ORDER BY path""",
         sid=sid,
     )
     components = graph.components(c, sid)
-    return observe(
-        [(f["path"], bytes(f["content"]) if f["content"] is not None else None) for f in files], components
-    ), components
+    sources = []
+    for file in files:
+        available = file["content"] is not None
+        if languages.language(file["path"]) != "python" and file["diagnostics"]:
+            available = False
+        sources.append((file["path"], bytes(file["content"]) if available else None))
+    return observe(sources, components), components
 
 
 def relation_index(observed, components, moves=None, paths=None):

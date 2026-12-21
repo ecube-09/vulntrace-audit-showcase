@@ -1,14 +1,22 @@
-# VulnTrace: security assurance across Python revisions
+# VulnTrace: security assurance across repository revisions
 
 ## What the project is supposed to do
 
-VulnTrace helps an engineer answer a question that comes up during code review: **“After this change, what evidence do we have that our security requirements still hold?”** A reviewer chooses a baseline and a target revision of a Python repository. VulnTrace shows what changed, which requirements depend on the changed code, which tests cover those requirements, and where each result came from.
+VulnTrace helps an engineer answer a question that comes up during code review: **“After this change, what evidence do we have that our security requirements still hold?”** A reviewer chooses a baseline and a target revision of a repository. VulnTrace shows what changed, which requirements depend on the changed code, which tests cover those requirements, and where each result came from.
 
 For example, changing an ownership check is a reason to revisit the requirement “a user can access only their own record.” The change alone does not show that another user can access the record. A reviewer can follow the dependency to the test, run it against the target, and inspect the assertion that passed or failed. If nobody has reviewed the dependency or executed the check, the workspace shows what is missing.
 
 ## What it has achieved
 
-**Implementation covered: `f95cdd0`, 16 December 2026.** All seven original delivery milestones are implemented: snapshot indexing, reviewed dependencies, change impact, evidence assessment, isolated verification, static investigation, and integrated reporting. The subsequent workspace adds move-aware comparisons, cross-module call resolution, observed runtime dispatch, reviewer notes, and opt-in verification from the browser.
+All seven original delivery milestones are implemented: snapshot indexing, reviewed dependencies, change impact, evidence assessment, isolated verification, static investigation, and integrated reporting. A single snapshot can now contain Python, JavaScript, TypeScript and Go. Components in different languages can be linked to the same requirement.
+
+| Source | Indexed examples | Static checks and test support |
+|---|---|---|
+| Python (`.py`) | Imports, functions, classes, FastAPI routes, pytest candidates | Ruff and the Requests advisory; local pytest execution, runtime dispatch and trusted JUnit import |
+| JavaScript / TypeScript (`.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`) | ES imports, functions, named arrow-function bindings, classes, methods, TS types, literal `test` and `it` calls | Flags direct `eval` calls for review; trusted single-case JUnit import |
+| Go (`.go`) | Imports, types, functions, receiver-qualified methods, `Test…` candidates in `_test.go` files | Flags literal `InsecureSkipVerify: true` fields for review; trusted single-case JUnit import |
+
+Import a Git commit or ZIP as before; the path selects the parser and no project toolchain is executed during intake. After upgrading, reimport **both** revisions to compare them with the new index. Old snapshots and their evidence remain accessible under their original IDs.
 
 | Demonstration | Recorded result | What it establishes |
 |---|---|---|
@@ -17,7 +25,7 @@ For example, changing an ownership check is a reason to revisit the requirement 
 | Upstream Requests 2.31.0 → 2.32.0 | Comparison #2 paired **17 moved files** and **575 moved symbols**. The target graph resolved **327 static cross-module call sites**. Comparison #1 retained its original digest. | The workspace can follow a real package relocation, open both original source paths, and preserve an older analysis. No behavioral test of Requests was recorded in this evaluation. |
 | Scanner evaluation | The original six-rule scan missed CVE-2024-35195. An added offline advisory check flagged the declared affected Requests version in 2.31.0 and produced no match in 2.32.0. On a separate Bandit fixture, the scanner flagged all 18 explicit `verify=False` calls and none of the 16 `verify=True` calls. | The version check recognizes affected package metadata; it does not verify the TLS behavior or prove a downstream fix. Historical scans remain readable. |
 
-The latest recorded validation was **34 Python tests and 7 frontend tests passed**, with PostgreSQL, Docker and headless Edge enabled for the full Python suite. TypeScript, lint and the production build passed. Ten live comparison/graph checks across 320–1440 px had no document overflow or JavaScript errors. Visual QA is separate: the last recorded TasteSkill comparison gate reported 32 findings, not a pass. See [the verification record](TESTING.md) for fixtures, commands and results.
+The mixed-language test suite covers indexing, scans, review, JUnit import and evidence invalidation with PostgreSQL. The original Python evaluation also exercised Docker verification and headless Edge. See [the verification record](TESTING.md) for commands and results.
 
 ## How an investigation works
 
@@ -25,7 +33,7 @@ The latest recorded validation was **34 Python tests and 7 frontend tests passed
 
 - **Local Git:** Import a worktree and a full commit ID. VulnTrace reads the named Git tree, independently of dirty or untracked files. Repository, commit and indexer version identify a snapshot; importing the same revision with the same indexer returns the existing snapshot.
 - **ZIP:** Upload an archive or import it from the CLI. Versions of one project use the same collection name. VulnTrace records the archive digest and creates a managed Git commit for the captured files. That synthetic commit identifies the capture, not an upstream release.
-- **Index:** The Python parser reads source without importing the application. It records files, imports, classes, functions, methods, supported FastAPI route declarations, and pytest candidates. Each occurrence has its own snapshot-local ID, qualified name and source location. Parse errors, skipped files and unresolved route declarations remain visible.
+- **Index:** Python uses the host AST parser. JavaScript, TypeScript, TSX and Go use pinned offline Tree-sitter grammars and require UTF-8. Each indexed occurrence has a snapshot-local ID, qualified name and source location. Malformed files retain their bytes and an index diagnostic.
 - **Inspect:** Browse the file tree, select a declaration, read a source excerpt, expand the surrounding lines, or open a citation pinned to the snapshot. Exact source bytes and file digests are retained. Commit subjects and parents are available when the corresponding local Git objects are still readable.
 
 ### 2. Define requirements and review dependencies
@@ -66,6 +74,8 @@ Each selected test runs in a fresh Linux Docker container using files from the c
 
 Runs can start from the CLI or, when explicitly enabled, from the local workspace after confirmation. The web launcher accepts one batch at a time and uses a request ID to prevent a retry from executing it twice. A trusted external runner can instead submit a single-case JUnit artifact with the exact commit, test, requirement revision, execution time, exit code and environment digest. VulnTrace validates the artifact and derives its outcome rather than accepting a typed-in pass/fail flag.
 
+For JavaScript, TypeScript and Go, submit results from your own test toolchain to `POST /api/snapshots/{sid}/evidence`. Configure the reporter to emit one `testsuite` with `tests`, `errors`, `skipped` and `failures` counts. Its `testcase` must have `file` equal to the repository-relative path and `name` equal to the unique indexed test name. A pass requires exit code 0; an assertion failure requires exit code 1 and `<failure type="AssertionError">`. Other failures remain inconclusive. VulnTrace does not run npm scripts or `go test`.
+
 ### 6. Assess the evidence and publish a report
 
 An **observation** records what happened at its origin. An **assessment** answers whether that observation supports a particular target and environment. VulnTrace checks dependency identities and fingerprints, review history, runtime inputs and environment digests. It prefers a target observation for a check; if baseline evidence is applicable, it explicitly labels the basis `baseline_run`. A later assessment can find evidence stale without altering the original result.
@@ -102,7 +112,7 @@ Global search covers repositories, snapshots, files, indexed symbols, requiremen
 
 ## Architecture and operator interfaces
 
-**PostgreSQL** is the source of record for snapshots, content-addressed Python source, declarations, reviews, comparisons, scans, runs, evidence, assessments, notes and publications. **FastAPI** exposes these records over HTTP; the **React/TypeScript** workspace and server-rendered intake, inspector and report pages use the same backend. Built frontend assets ship with the application. **Docker** is used for test execution; importing and statically indexing a repository does not execute its application code.
+**PostgreSQL** is the source of record for snapshots, content-addressed source, declarations, reviews, comparisons, scans, runs, evidence, assessments, notes and publications. **FastAPI** exposes these records over HTTP; the **React/TypeScript** workspace and server-rendered intake, inspector and report pages use the same backend. Built frontend assets ship with the application. **Docker** is used for local test execution.
 
 | Interface | Entry points |
 |---|---|
@@ -110,11 +120,11 @@ Global search covers repositories, snapshots, files, indexed symbols, requiremen
 | **HTTP** | `/docs` and `/openapi.json` describe the API. Use `/api/scans/{id}/findings` to browse scan candidates and `/api/findings/{id}` to see a candidate and its review history. Core reads also include `/api/impact/{id}`, `/api/verification-runs/{id}`, `/api/evidence/{id}`, `/api/assessments/{id}` and `/api/reports/{id}`. |
 | **Model Context Protocol (MCP)** | `vulntrace-mcp` exposes read-only stdio tools for snapshot discovery, component search, dependency traces, scan findings, source excerpts, assessments and test observations. A model client can explain cited records; it cannot approve a mapping, execute a test or publish evidence through these tools. No hosted model is required. |
 
-For a local installation, use Python 3.12 or 3.13, `uv`, Git and PostgreSQL 16. [Local setup](PROJECT_CONTEXT.md#local-setup) covers dependencies and database configuration. Apply `uv run --locked alembic upgrade head` (schema `0011_backfill_candidates`). For verification, build `docker build -t vulntrace-pytest:m5 runner`; rebuild after runner changes to get dispatch capture. Start the API on loopback. Set `VULNTRACE_WEB_VERIFY=1` to allow browser launches and `VULNTRACE_GIT_ROOT` to allow browser Git intake. Retain the managed ZIP Git store with the database and keep original Git objects available for execution and ancillary-input checks.
+For a local installation, use Python 3.12 or 3.13, `uv`, Git and PostgreSQL 16. [Local setup](PROJECT_CONTEXT.md#local-setup) covers dependencies and database configuration. Apply `uv run --locked alembic upgrade head` (schema `0012_scan_analyzers`). For pytest verification, build `docker build -t vulntrace-pytest:m5 runner`. Start the API on loopback. Set `VULNTRACE_WEB_VERIFY=1` to allow browser launches and `VULNTRACE_GIT_ROOT` to allow browser Git intake. Retain the managed ZIP Git store with the database and keep original Git objects available for execution and ancillary-input checks.
 
 ## Current boundaries
 
-- **Scope:** Local, single-operator Python repositories. There is no remote clone or branch ingestion, account system, authenticated reviewer identity, scheduler, or streaming job log. Imports, snapshots and test runs have explicit size and time limits.
+- **Scope:** Local, single-operator repositories. There is no remote clone or branch ingestion, account system, authenticated reviewer identity, scheduler, or streaming job log. Imports, snapshots and test runs have explicit size and time limits.
 - **Coverage:** The Python index, supported route patterns, reviewed mappings and scanner rules cover only what they recognize. An empty trace means no confirmed path was found. A clean scan or passing reviewed check does not establish that the whole application is secure.
 - **Execution:** The supported unit is one non-parametrized pytest case. Dependencies must already be in the trusted runner image. Dispatch traces cover observed indexed Python frames, not native calls, child processes, other threads or unexecuted alternatives.
 - **Scale and trust:** Graph browsing pages its results but still loads a snapshot inventory. Large-repository performance and real-project detection rates have not been established. Published records preserve application history; they are not independently attested or tamper-proof against a database administrator.

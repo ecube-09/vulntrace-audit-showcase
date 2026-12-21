@@ -69,7 +69,7 @@ def scan_findings(snapshot_id: int, scan_id: int, offset: int = 0) -> dict:
 
 @mcp.tool(annotations=READ)
 def source_excerpt(snapshot_id: int, path: str, line: int) -> dict:
-    """Read a short cited excerpt from stored Python bytes, never the working tree."""
+    """Read a short cited excerpt from stored source bytes, never the working tree."""
     with reader() as c:
         return investigation.source(c, snapshot_id, path, line)
 

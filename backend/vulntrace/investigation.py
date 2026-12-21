@@ -15,14 +15,16 @@ from urllib.parse import urlencode
 
 from sqlalchemy import Connection, text
 
-from . import advisories, graph, impact
+from . import advisories, graph, impact, languages
 
 
 RULES = "F821,F823,B006,B012,S501,S506"
 
 
-def decode(raw: bytes) -> str:
-    encoding, _ = tokenize.detect_encoding(BytesIO(raw).readline)
+def decode(raw: bytes, path: str) -> str:
+    encoding = "utf-8"
+    if languages.language(path) == "python":
+        encoding, _ = tokenize.detect_encoding(BytesIO(raw).readline)
     return raw.decode(encoding).replace("\r\n", "\n").replace("\r", "\n")
 
 
@@ -35,7 +37,7 @@ def source(c: Connection, sid: int, path: str, line: int, context: int=2) -> dic
         ON s.id=f.snapshot_id JOIN source_blobs b USING(sha256) WHERE s.id=:sid AND f.path=:path""",
         sid=sid, path=path)
     try:
-        lines = decode(bytes(row["content"])).split("\n")
+        lines = decode(bytes(row["content"]), path).split("\n")
     except (SyntaxError, UnicodeError, LookupError) as exc:
         raise graph.Conflict("Source encoding could not be read") from exc
     if not 1 <= line <= len(lines):
@@ -83,6 +85,7 @@ def scan(c: Connection, sid: int) -> dict:
     files = graph.rows(c, """SELECT path,sha256,content FROM source_files LEFT JOIN source_blobs
                           USING(sha256) WHERE snapshot_id=:s ORDER BY path""", s=sid)
     names, skipped = {}, []
+    coverage = Counter()
     observations = []
     with TemporaryDirectory(prefix="vt-scan-") as temp:
         folder = Path(temp)
@@ -90,7 +93,23 @@ def scan(c: Connection, sid: int) -> dict:
             try:
                 if f["content"] is None:
                     raise ValueError("Unavailable blob")
-                body = decode(bytes(f["content"]))
+                lang = languages.language(f["path"])
+                raw = bytes(f["content"])
+                if lang in languages.GRAMMARS:
+                    root = languages.syntax(lang, raw)
+                    for finding in languages.diagnostics(lang, root):
+                        finding.update(path=f["path"], sha256=f["sha256"],
+                                       citation=source_url(sid, f["path"], finding["line"]))
+                        observations.append((finding, {}))
+                        if len(observations) > 10000:
+                            raise graph.Conflict("Scan exceeded the 10000 finding limit")
+                    coverage[lang] += 1
+                    continue
+                if lang != "python":
+                    raise ValueError("Unsupported language")
+                body = decode(raw, f["path"])
+            except graph.Conflict:
+                raise
             except (ValueError, SyntaxError, LookupError):
                 skipped.append(f["path"])
                 continue
@@ -98,6 +117,7 @@ def scan(c: Connection, sid: int) -> dict:
             name = f"module{i}.py"
             (folder / name).write_text(body, encoding="utf-8")
             names[name] = f
+            coverage["python"] += 1
             advisory = advisories.match(f["path"], body)
             if advisory:
                 finding = {**advisory, "path": f["path"], "sha256": f["sha256"],
@@ -118,6 +138,16 @@ def scan(c: Connection, sid: int) -> dict:
               "advisories": [advisories.REQUESTS_TLS],
               "rules": RULES.split(","), "git_commit": snap["git_commit"], "scanned_files": len(names),
               "skipped_files": skipped, "findings": [finding for finding, _ in observations]}
+    if any(languages.language(f["path"]) in languages.GRAMMARS for f in files):
+        report.update(scanner="vulntrace-review", profile="multi-review-v1",
+                      version=f"1:ruff{version('ruff')}:ts{languages.GRAMMAR_VERSION}",
+                      scanned_files=sum(coverage.values()), languages=dict(coverage),
+                      rules=[*report["rules"], "JS-EVAL", "GO-TLS-VERIFY"])
+        for finding in report["findings"]:
+            if "analyzer" not in finding:
+                advisory = finding.get("kind") == "advisory_version_match"
+                finding.update(analyzer="vulntrace-advisory" if advisory else "ruff",
+                               analyzer_version="python-review-v2" if advisory else version("ruff"), language="python")
     params = {"s": sid, "d": impact.digest(report), "r": json.dumps(report)}
     inserted = graph.rows(c, """INSERT INTO scans(snapshot_id,digest,report) VALUES(:s,:d,CAST(:r AS jsonb))
                             ON CONFLICT DO NOTHING RETURNING *""", **params)

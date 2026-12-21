@@ -13,10 +13,11 @@ from sqlalchemy import Connection, Engine, create_engine, text
 from sqlalchemy.engine import make_url
 
 from .indexing import Index, index_source
+from .languages import GRAMMAR_VERSION
 from .repository import IndexErrorDetail, read_revision
 
 
-INDEX_VERSION = f"ast-v1:py{sys.version_info.major}.{sys.version_info.minor}"
+INDEX_VERSION = f"polyglot-v1:py{sys.version_info.major}.{sys.version_info.minor}:ts{GRAMMAR_VERSION}"
 
 
 def database() -> Engine:

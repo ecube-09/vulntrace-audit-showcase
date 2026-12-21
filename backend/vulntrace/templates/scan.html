@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block content %}{% set r=saved.report %}
 <p class="crumb"><a href="/inspect/{{ saved.snapshot_id }}">Snapshot {{ saved.snapshot_id }}</a> / Scan {{ saved.id }}</p>
 <div class="intro"><p class="kicker"><i></i> Static observation</p><h1>Scanner findings<span class="period">.</span></h1>
-<p class="lead">Ruff {{ r.version }} checked {{ r.scanned_files }} stored Python files. Each finding points to the source captured at this commit.</p></div>
+<p class="lead">{{ r.scanner }} checked {{ r.scanned_files }} source files. Each finding points to the source captured at this commit.</p></div>
 <section class="panel"><div class="sectionhead"><h2>Findings ({{ saved.total }})</h2><a href="/api/scans/{{ saved.id }}">Scan record ↗</a></div>
 {% if r.advisories %}<p>Offline package-version checks: {% for a in r.advisories %}<a href="{{ a.url }}">{{ a.id }}</a>{% endfor %}. Matches identify affected declarations; they do not verify runtime behavior.</p>{% endif %}
 {% for f in candidates.findings %}<article class="record" id="observation-{{ f.ordinal }}">
@@ -10,4 +10,6 @@
  · <a href="/findings/{{ f.id }}">Review finding #{{ f.id }}</a></article>
 {% else %}<p>No findings on this page for this rule set.</p>{% endfor %}
 <div class="pager">{% if page>1 %}<a href="?page={{ page-1 }}">Previous page</a>{% endif %}{% if candidates.next_after_ordinal is not none %}<a href="?page={{ page+1 }}">Next page</a>{% endif %}</div>
-<details><summary>Rules and coverage</summary><p>{{ r.rules|join(', ') }}</p><p>Skipped files: {{ r.skipped_files|join(', ') or 'None' }}</p><code>{{ r.git_commit }}</code></details></section>{% endblock %}
+<details><summary>Rules and coverage</summary><p>{{ r.profile }} · {{ r.version }}</p><p>{{ r.rules|join(', ') }}</p>
+{% for lang, count in (r.languages or {}).items() %}<p>{{ lang }}: {{ count }} scanned</p>{% endfor %}
+<p>Skipped files: {{ r.skipped_files|join(', ') or 'None' }}</p><code>{{ r.git_commit }}</code></details></section>{% endblock %}

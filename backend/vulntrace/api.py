@@ -18,6 +18,7 @@ from . import (
     annotations, archive, evidence, findings, graph, impact, inspector, investigation, revision_diff, structure, workspace,
 )
 from .store import database, import_commit
+from .languages import language
 from .repository import IndexErrorDetail, commit_summary
 from .web_verification import router as runner_router
 
@@ -99,7 +100,8 @@ def create_app(engine: Engine | None = None) -> FastAPI:
     @app.get("/api/snapshots/{sid}/files")
     def files(c: DB, sid: graph.ID):
         graph.snapshot(c, sid)
-        return graph.rows(c, "SELECT path,sha256 FROM source_files WHERE snapshot_id=:s ORDER BY path", s=sid)
+        records = graph.rows(c, "SELECT path,sha256,diagnostics FROM source_files WHERE snapshot_id=:s ORDER BY path", s=sid)
+        return [{**row, "language": language(row["path"])} for row in records]
 
     @app.get("/api/snapshots/{sid}/commit")
     def metadata(sid:graph.ID,c:DB):

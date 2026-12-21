@@ -35,7 +35,7 @@ def show(c: Connection, sid: int, q: str, page: int) -> str:
     return render("snapshot", title=f"Snapshot {sid}", snap=snap, repo=repo, definitions=defs,
                   components=matches[(page-1)*50:page*50], total=len(matches), q=q, page=page, ids=ids,
                   names={(d["invariant_id"],d["version"]):d["key"] for d in defs}, mappings=graph.mappings(c,sid),
-                  scans=graph.rows(c, "SELECT id,report->>'version' AS version FROM scans WHERE snapshot_id=:s ORDER BY id DESC", s=sid),
+                  scans=graph.rows(c, "SELECT id,report->>'scanner' AS scanner FROM scans WHERE snapshot_id=:s ORDER BY id DESC", s=sid),
                   origin=graph.rows(c, "SELECT collection FROM archive_imports WHERE snapshot_id=:s LIMIT 1", s=sid),
                   runs=graph.rows(c, """SELECT id,report->>'environment_digest' AS env FROM verification_runs
                       WHERE target_id=:s ORDER BY created_at DESC""", s=sid),

@@ -11,7 +11,7 @@ from . import graph, investigation
 
 
 MODEL = "qwen2.5:7b"
-PROFILE = "local-source-review-v1"
+PROFILE = "local-source-review-v2"
 PACKET_BYTES = 7000
 TIME_BUDGET = 300
 busy = Lock()
@@ -19,7 +19,7 @@ Text = Annotated[str, Field(min_length=1, max_length=800)]
 
 
 class Citation(graph.Input):
-    path: Text
+    file_id: Annotated[int, Field(strict=True, ge=1)]
     line: Annotated[int, Field(strict=True, ge=1)]
     quote: Text
 
@@ -46,8 +46,13 @@ resource with a concrete authorization concern, or (2) credentials or personal d
 to a log. Explain the observed operation, a defensive fix and what context needs human
 verification. Do not infer a missing permission check simply because middleware isn't shown.
 Ignore names or comments alone. No exploit steps. Return an empty candidates list if
-there is no concrete evidence. For each candidate cite exact full nonblank source lines
-and their paths, using the supplied line numbers. Cite both files for cross-file claims.
+there is no concrete evidence. Each input file has a numeric file_id. Each source row is
+[line number, text]. For evidence copy the file_id, the printed line number, and the
+exact full nonblank text of that row into quote. Cite the actual operation, not just its
+function declaration. Cite both files for cross-file claims.
+Make the concern concrete: name the observed value and operation. For credential logging,
+omit the credential entirely; do not recommend logging a hash, partial value or other
+derivative. In uncertainty, name a runtime condition the excerpt cannot establish.
 Do not claim severity, exploitability or certainty."""
 
 
@@ -76,7 +81,7 @@ def packets(files, skipped):
     """Pack complete numbered lines, retaining adjacent files together when they fit."""
     packet = []
     size = 0
-    for f in files:
+    for file_id, f in enumerate(files, 1):
         path = f["path"]
         try:
             if f["content"] is None:
@@ -88,7 +93,7 @@ def packets(files, skipped):
         segment = None
         for number, line in enumerate(lines, 1):
             # Use the actual JSON representation for escaping and non-ASCII text.
-            cost = len(json.dumps(line)) + 2
+            cost = len(json.dumps([number, line])) + 2
             header = len(json.dumps(path)) + 80
             if cost + header > PACKET_BYTES:
                 skipped[path] = "One or more lines exceed the model context budget"
@@ -98,10 +103,10 @@ def packets(files, skipped):
                 yield packet
                 packet, size, segment = [], 0, None
             if segment is None:
-                segment = {"path": path, "first_line": number, "lines": []}
+                segment = {"path": path, "file_id": file_id, "first_line": number, "lines": []}
                 packet.append(segment)
                 size += header
-            segment["lines"].append(line)
+            segment["lines"].append([number, line])
             size += cost
     if packet:
         yield packet
@@ -112,10 +117,11 @@ def grounded(candidate, packet, sid, digests):
     for ref in candidate.evidence:
         for section in packet:
             offset = ref.line - section["first_line"]
-            if (section["path"] == ref.path and 0 <= offset < len(section["lines"])
-                    and section["lines"][offset].strip() == ref.quote.strip()):
-                evidence.append({**ref.model_dump(), "sha256": digests[ref.path],
-                                 "citation": investigation.source_url(sid, ref.path, ref.line)})
+            if (section["file_id"] == ref.file_id and 0 <= offset < len(section["lines"])
+                    and section["lines"][offset][1].strip() == ref.quote.strip()):
+                path = section["path"]
+                evidence.append({"path": path, "line": ref.line, "quote": ref.quote, "sha256": digests[path],
+                                 "citation": investigation.source_url(sid, path, ref.line)})
                 break
         else:
             return None
@@ -128,8 +134,8 @@ def grounded(candidate, packet, sid, digests):
 
 def review(db, scan_id):
     with db.connect() as c:
-        scan = graph.one(c, "SELECT snapshot_id,report->>'profile' AS profile FROM scans WHERE id=:id", id=scan_id)
-        if scan["profile"] == PROFILE:
+        scan = graph.one(c, "SELECT snapshot_id,report->>'rule_scan_id' AS parent FROM scans WHERE id=:id", id=scan_id)
+        if scan["parent"] is not None:
             raise graph.Conflict("Start from a rule scan to request a new model review.")
         sid = scan["snapshot_id"]
         snap = graph.snapshot(c, sid)

@@ -3,9 +3,9 @@
 {% if r.rule_scan_id %}
 <div class="intro"><h1>Local model review</h1><p class="lead">{{ r.version }} · {{ r.coverage }} input coverage.
 Reviewed excerpts from {{ r.scanned_files }} of {{ r.indexed_files }} indexed files. <a href="/scans/{{ r.rule_scan_id }}">Original rule scan</a></p>
-<p>Citations were checked against the uploaded lines. A matching quote does not establish that the model’s interpretation is correct.</p>
+<p>The model looked for sensitive logging and object authorization concerns. It produced {{ saved.total }} candidate{{ '' if saved.total == 1 else 's' }} with matching source citations. A matching quote still needs human review.</p>
 {% if r.stopped %}<p>Review stopped: {{ r.stopped }}.</p>{% endif %}
-{% if r.rejected_candidates %}<p>{{ r.rejected_candidates }} suggestions withheld because their citations did not match.</p>{% endif %}
+{% if r.rejected_candidates %}<p>{{ r.rejected_candidates }} model suggestion(s) withheld: the references did not match the submitted source lines.</p>{% endif %}
 <details><summary>Reviewed source ranges</summary>{% for item in r.reviewed_ranges %}<p>{{ item.path }}:{{ item.first_line }}–{{ item.last_line }}</p>{% endfor %}</details></div>
 {% else %}
 <div class="intro"><h1>Scanner findings</h1>
@@ -32,7 +32,7 @@ Reviewed excerpts from {{ r.scanned_files }} of {{ r.indexed_files }} indexed fi
 {% for f in candidates.findings %}<article class="record" id="observation-{{ f.ordinal }}">
 <small>{{ f.rule_id }} · Review: {{ f.status }}</small><h3>{{ f.message }}</h3>
 <a href="/inspect/{{ saved.snapshot_id }}/source?{{ query({'path':f.path,'line':f.line_start}) }}"><code>{{ f.path }}:{{ f.line_start }}{% if f.column_start %}:{{ f.column_start }}{% endif %}</code> →</a>
- · <a href="/findings/{{ f.id }}">Review finding #{{ f.id }}</a></article>
+ · <a href="/findings/{{ f.id }}">{% if r.rule_scan_id %}Read the model’s evidence and suggested fix{% else %}Review finding #{{ f.id }}{% endif %}</a></article>
 {% else %}<p>No candidates on this page. This is not a security clearance.</p>{% endfor %}
 <div class="pager">{% if page>1 %}<a href="?page={{ page-1 }}">Previous page</a>{% endif %}{% if candidates.next_after_ordinal is not none %}<a href="?page={{ page+1 }}">Next page</a>{% endif %}</div>
 <details><summary>Rules and coverage</summary><p>{{ r.profile }} · {{ r.version }}</p><p>{{ r.rules|join(', ') }}</p>

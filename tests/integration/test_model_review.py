@@ -18,12 +18,15 @@ def test_source_review(pg, tmp_path, monkeypatch):
         def respond(path, body, timeout=90):
             if path == "/api/show":
                 return {"model_info": {"architecture": "fixture"}}
+            packet, = json.loads(body["messages"][1]["content"])
+            assert packet["file_id"] == 1 and packet["lines"][1] == [2, line]
             item = {"category": "sensitive-logging", "concern": "Logs a password",
                     "remediation": "Omit the password", "uncertainty": "Check logging configuration",
-                    "evidence": [{"path": "app.py", "line": 2, "quote": line}]}
-            invented = {**item, "evidence": [{"path": "missing.py", "line": 2, "quote": line}]}
+                     "evidence": [{"file_id": 1, "line": 2, "quote": line}]}
+            invented = {**item, "evidence": [{"file_id": 2, "line": 2, "quote": line}]}
+            wrong_line = {**item, "evidence": [{"file_id": 1, "line": 1, "quote": line}]}
             return {"done": True, "done_reason": "stop", "message": {
-                "content": json.dumps({"candidates": [item, invented]})}}
+                "content": json.dumps({"candidates": [item, invented, wrong_line]})}}
         monkeypatch.setattr(model_review, "ollama", respond)
 
     with TestClient(create_app(pg), base_url="http://localhost") as client:
@@ -39,4 +42,4 @@ def test_source_review(pg, tmp_path, monkeypatch):
         assert report["findings"][0]["rule"] == "sensitive-logging"
         assert "Local model review" in client.get(f"/scans/{rid}").text
         if not live:
-            assert report["rejected_candidates"] == 1
+            assert report["rejected_candidates"] == 2

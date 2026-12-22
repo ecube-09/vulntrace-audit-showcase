@@ -1,44 +1,29 @@
-# Status Board · VulnTrace demo
+# VulnTrace audit demo
 
-A three-service status board and a small collection of code-review exercises.
-Run `python3 preview.py` for the offline board. It reads `services.json`; it
-doesn't run the probe, use credentials, or install any dependencies. VulnTrace
-can review the repository without running the preview.
+Can a status board keep a useful sign-in audit trail without recording the password? This project includes the original code, a one-line fix and a regression test that checks both properties. All test data is synthetic.
 
-## Five-minute walkthrough
+| Branch | Use it for |
+|---|---|
+| [`main`](https://github.com/ecube-09/vulntrace-audit-showcase/tree/main) | Scan the original status board. The audit test should fail. |
+| [`fixed`](https://github.com/ecube-09/vulntrace-audit-showcase/tree/fixed) | Run the same test with only `audit.py` changed. The audit test should pass. [See the diff.](https://github.com/ecube-09/vulntrace-audit-showcase/compare/main...fixed) |
+| [`showcase`](https://github.com/ecube-09/vulntrace-audit-showcase/tree/showcase#reproduce-the-demo-from-a-fresh-clone) | Run the complete VulnTrace application, scan both revisions, verify them in Docker and inspect the evidence. |
 
-1. **Import.** In VulnTrace's **Review code**, paste
-   `https://github.com/ecube-09/vulntrace-status-board-demo` and click **Scan GitHub repository**.
-   For an offline presentation, use GitHub's **Code → Download ZIP** beforehand
-   and choose **Scan source** instead. These are alternative inputs to the same review.
-2. **Show the evidence.** Expect four rule findings across eight source files.
-   Open `health.py` from the Python finding: this call explicitly disables
-   server certificate verification. Remove `verify=False` to restore the default.
-   Show the captured source line. The **Source library** also lets you find
-   `standardTLS` by opening `probes/transport.go` alongside the flagged configuration.
-3. **Make a review decision.** On the Python finding choose **Confirmed**,
-   enter the presenter's name, and explain what the line shows. Compare the
-   JavaScript finding: it really calls `eval`, but its operands come from a
-   fixed map. Don't claim arbitrary user input reaches it. Use **Unresolved**
-   if more context is needed, and show how the rationale appears in decision history.
-4. **Run the local model review.** This is an independent pass over source
-   for authorization and sensitive logging. `audit.py` passes a password to
-   the logger; `incident.ts` checks ownership. Inspect the actual findings,
-   citations, rejected suggestions and reviewed ranges. If it misses the log,
-   call that a miss. Don't count the four rule findings as model detections.
-5. **Hand off the result.** On a finding, ask the **Review assistant**
-   “What does confirmed mean?” and download its brief. This assistant explains
-   decisions; it is separate from model-based code review. Reopen the rule
-   scan through **Scan history** and download the JSON review report. Show
-   the rule, source location and latest reviewer note together.
+## Try the test first
 
-## Answer key
+With Git and [uv](https://docs.astral.sh/uv/) installed:
 
-| Source | Expected result | Interpretation |
-| --- | --- | --- |
-| `health.py` | `S501` | Certificate verification is disabled for a probe at a reserved `.invalid` address. |
-| `probes/transport.go` | `GO-TLS-VERIFY` | The legacy configuration disables certificate checks; the standard configuration does not. Neither opens a connection. |
-| `labels.js` | `JS-EVAL` | Replace the evaluated expressions with ordinary labels. The finding identifies the call, not its exploitability. |
-| `fixtures/requests/__version__.py` | `CVE-2024-35195` | Synthetic version metadata matches the offline advisory. The board does not ship or install the affected library. |
-| `audit.py` | Model-review target only | Omit the password from the sign-in log. There are no real credentials in the demo. |
-| `incident.ts`, `summary.js`, `preview.py` | No rule findings expected | Controls for ordinary ownership checks, string formatting and offline display. |
+```sh
+git clone https://github.com/ecube-09/vulntrace-audit-showcase.git
+cd vulntrace-audit-showcase
+uv run --no-project --python 3.12 --with pytest==9.2.0 python -m pytest -q test_sign_in.py
+# Expected: one assertion failure because the synthetic credential appears in the log.
+git switch fixed
+uv run --no-project --python 3.12 --with pytest==9.2.0 python -m pytest -q test_sign_in.py
+# Expected: one pass. The account is still in the audit event.
+```
+
+## Present the scan
+
+Paste `https://github.com/ecube-09/vulntrace-audit-showcase` into **Scan GitHub repository** in the showcase version of VulnTrace. On `main`, expect five findings. Open `PY-CREDENTIAL-LOG` and follow the `password` parameter at `audit.py:5` to the logging call at line 6. For a fixed-only scan via ZIP intake, use the [fixed ZIP](https://github.com/ecube-09/vulntrace-audit-showcase/archive/refs/heads/fixed.zip).
+
+The other four findings remain after the fix: `S501`, `JS-EVAL`, `GO-TLS-VERIFY` and an offline `CVE-2024-35195` match on synthetic Requests metadata. These are static observations. To see the failing and passing Docker evidence alongside them, follow the `showcase` branch instructions above. For the sample board’s offline display, run `python3 preview.py`.

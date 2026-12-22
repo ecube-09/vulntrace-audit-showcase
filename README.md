@@ -47,6 +47,8 @@ The Python rule recognizes specific credential parameter names passed as positio
 
 ## Mini-project scope and current limits
 
+For a second demo, scan the [Reading room](https://github.com/ecube-09/vulntrace-reading-room). Open `JS-CLIENT-PASSWORD` for the client-side comparison and server-side remediation. Then scan its [fixed ZIP](https://github.com/ecube-09/vulntrace-reading-room/archive/refs/heads/fixed.zip). The rule checks nonempty quoted strings assigned to password-named variables or compared to password-named identifiers/properties in JS/TS. It uses `public`, `static`, `frontend` or `client` directory segments or a `"use client"` directive as browser indicators; it does not reconstruct bundles or inspect inline HTML scripts.
+
 The synopsis asks for a reproducible review of candidate findings on an authorized repository snapshot. A reviewer should be able to follow each observation back to the original file, see the available evidence and uncertainty, record a decision and export the result. Revision comparisons and requirement tests provide additional evidence.
 
 | Stage | What the current prototype provides |

@@ -2,6 +2,7 @@
 from functools import lru_cache
 from importlib.metadata import version
 import posixpath
+import re
 
 from tree_sitter import Language, Parser
 import tree_sitter_go
@@ -98,12 +99,49 @@ def test_name(node, path):
     return None
 
 
-def scan_rule(node, lang):
+CLIENT_PASSWORD = "JS-CLIENT-PASSWORD"
+
+
+def browser_source(path, root):
+    if set(path.split("/")[:-1]) & {"public", "static", "frontend", "client"}:
+        return True
+    for stmt in root.named_children:
+        if stmt.type == "comment":
+            continue
+        if stmt.type != "expression_statement" or not stmt.named_children:
+            break
+        directive = stmt.named_children[0]
+        if directive.type != "string":
+            break
+        if directive.text in {b"'use client'", b'"use client"'}:
+            return True
+    return False
+
+
+def password_literal(name, value):
+    if name is None or value is None or value.type != "string" or not value.named_child_count:
+        return False
+    if name.type == "member_expression":
+        name = name.child_by_field_name("property")
+    if name is None or name.type not in {"identifier", "property_identifier"}:
+        return False
+    words = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", text(name)).lower().split("_")
+    return words[-1] in {"password", "passwd", "passphrase"}
+
+
+def scan_rule(node, lang, browser=False):
     if lang == "go" and node.type == "keyed_element":
         if text(node.child_by_field_name("key")) == "InsecureSkipVerify" and text(node.child_by_field_name("value")) == "true":
             return "GO-TLS-VERIFY", "InsecureSkipVerify is set to true; review the configuration type and its use."
     elif lang != "go" and direct_call(node) == "eval":
         return "JS-EVAL", "Direct call to eval; review which source text can reach this call."
+    if browser and node.type == "variable_declarator":
+        if password_literal(node.child_by_field_name("name"), node.child_by_field_name("value")):
+            return CLIENT_PASSWORD, "A password-named variable in client-side source contains a hardcoded string."
+    if browser and node.type == "binary_expression" and text(node.child_by_field_name("operator")) in {"==", "===", "!=", "!=="}:
+        left, right = node.child_by_field_name("left"), node.child_by_field_name("right")
+        if password_literal(left, right) or password_literal(right, left):
+            return CLIENT_PASSWORD, "Client-side source compares a password directly with a hardcoded string."
     return None
 
 
@@ -115,13 +153,14 @@ def direct_call(node):
     return None
 
 
-def diagnostics(lang, root):
+def diagnostics(lang, root, path=""):
+    browser = lang != "go" and browser_source(path, root)
     todo = [root]
     while todo:
         node = todo.pop()
-        rule = scan_rule(node, lang)
+        rule = scan_rule(node, lang, browser)
         if rule:
             yield {"rule": rule[0], "message": rule[1], "language": lang, "analyzer": "vulntrace-tree-sitter",
-                   "analyzer_version": "1:" + GRAMMAR_VERSION,
+                   "analyzer_version": ("2:" if rule[0] == CLIENT_PASSWORD else "1:") + GRAMMAR_VERSION,
                    "line": node.start_point.row + 1, "column": node.start_point.column + 1}
         todo.extend(reversed(node.named_children))

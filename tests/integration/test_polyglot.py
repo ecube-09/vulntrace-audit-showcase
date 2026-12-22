@@ -42,6 +42,24 @@ def test_mixed_zip_scan_and_graph(pg, tmp_path, monkeypatch):
             assert client.get(f["source_citation"]).json()["sha256"] == f["source_sha256"]
 
 
+def test_browser_password_recommendation_in_export(pg, tmp_path, monkeypatch):
+    path = "room-HEAD/public/proof.mjs"
+    original = 'export const read = password => password === "synthetic-fixture";'
+    fixed = 'export const read = password => fetch("/api/proof", {method: "POST", body: password});'
+    with TestClient(create_app(pg), base_url="http://localhost") as client:
+        for code in (original, fixed):
+            sid = capture(pg, tmp_path, monkeypatch, [(path, code)])["snapshot_id"]
+            scan = client.post(f"/api/snapshots/{sid}/scans").json()
+            results = client.get(f"/api/scans/{scan['id']}/export").json()["findings"]
+            if code == original:
+                row, = results
+                assert (row["rule_id"], row["path"], row["line_start"]) == ("JS-CLIENT-PASSWORD", path, 1)
+                assert "server-only password hash" in row["suggested_action"]
+                assert "synthetic-fixture" not in str(results)
+            else:
+                assert results == []
+
+
 def test_go_review_evidence_and_revision_impact(pg, tmp_path):
     impl = tmp_path / "policy.go"
     impl.write_text("package policy\ntype Policy struct{}\nfunc (p Policy) Allow() bool { return false }\n")

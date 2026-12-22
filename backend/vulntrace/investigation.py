@@ -98,7 +98,7 @@ def scan(c: Connection, sid: int) -> dict:
                 raw = bytes(f["content"])
                 if lang in languages.GRAMMARS:
                     root = languages.syntax(lang, raw)
-                    for finding in languages.diagnostics(lang, root):
+                    for finding in languages.diagnostics(lang, root, f["path"]):
                         finding.update(path=f["path"], sha256=f["sha256"],
                                        citation=source_url(sid, f["path"], finding["line"]))
                         observations.append((finding, {}))
@@ -146,10 +146,10 @@ def scan(c: Connection, sid: int) -> dict:
               "rules": [*RULES.split(","), log_review.RULE], "git_commit": snap["git_commit"], "scanned_files": len(names),
               "skipped_files": skipped, "findings": [finding for finding, _ in observations]}
     if any(languages.language(f["path"]) in languages.GRAMMARS for f in files):
-        report.update(profile="multi-review-v2",
-                      version=f"2:ruff{version('ruff')}:ts{languages.GRAMMAR_VERSION}",
+        report.update(profile="multi-review-v3",
+                      version=f"3:ruff{version('ruff')}:ts{languages.GRAMMAR_VERSION}",
                       scanned_files=sum(coverage.values()), languages=dict(coverage),
-                      rules=[*report["rules"], "JS-EVAL", "GO-TLS-VERIFY"])
+                      rules=[*report["rules"], "JS-EVAL", languages.CLIENT_PASSWORD, "GO-TLS-VERIFY"])
     for finding in report["findings"]:
         if "analyzer" not in finding:
             advisory = finding.get("kind") == "advisory_version_match"

@@ -42,6 +42,7 @@ def guidance(rule: str) -> str:
         "S506": "Use a safe YAML loader and validate the resulting data.",
         "PY-CREDENTIAL-LOG": "Keep the audit event and omit the credential. Test that the account is still recorded and a synthetic credential is absent from the emitted message.",
         "JS-EVAL": "Replace dynamic evaluation with a data parser or explicit operation dispatch.",
+        "JS-CLIENT-PASSWORD": "If this script ships to users, the expected password ships with it. Remove it from the client bundle and rotate it if it was real. Verify the submitted password on the server against a server-only password hash, and return protected data only after that check. Keep the password input in the browser; use HTTPS in deployment.",
         "GO-TLS-VERIFY": "Use certificate and hostname verification with the intended trust roots.",
         "CVE-2024-35195": "Review the linked advisory, update the dependency and verify the installed version.",
     }.get(rule, "Check the original diagnostic, review the affected code and add a regression test.")

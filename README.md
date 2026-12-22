@@ -16,6 +16,21 @@ Pending means nobody has reviewed a candidate. Unresolved means a reviewer recor
 
 For the synopsis evaluation, use independently labelled cases and record missed cases as well as reported ones. Compare each completed stage on the same cases. Report unresolved cases separately, disclose the denominator for location accuracy and record elapsed time and resource use. The examples below do not establish precision, recall, F1 or a speed improvement.
 
+### Synthetic vulnerability detection benchmark
+
+Run `python scripts/benchmark_detection.py` in the project environment. The [results](detection-benchmark.json) record each alert, source line, label and tool version. The [fixture script](scripts/benchmark_detection.py) parses 16 vulnerable/patched pairs and four benign controls without running sample code.
+
+| Samples | True positives | True negatives | False positives | Misses | Accuracy | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| All 36 snippets | 12 | 17 | 3 | 4 | 80.6% | 80% | 75% | 77.4% |
+| 32 paired snippets only | 12 | 16 | 0 | 4 | 87.5% | 100% | 75% | 85.7% |
+
+Each language has three pairs targeting existing rules and one pair testing weak randomness for secret tokens. Each missed its token example. All ordinary patches were clear. The extra controls test whether an alert implies a vulnerability. Constant arithmetic in JavaScript and TypeScript and an unrelated Go display struct drew alerts. A Python string containing sample text stayed clear.
+
+Labels assume untrusted parser inputs, TLS configurations used for connections, and tokens intended to be secret. A correct positive requires the expected diagnostic. Any alert on a negative counts as a false positive for this vulnerability task, even if useful as a review prompt. Out-of-profile samples have no assigned diagnostic and the benchmark stops for manual classification if they produce alerts.
+
+This small hand-written set repeats related patterns across languages. Its scores depend on the case mix and cannot predict accuracy in production. Windows cannot use the existing Python scanner's pipe selector, so the benchmark calls Ruff directly with the same rules on stdin. It uses VulnTrace's Tree-sitter diagnostics for the other languages. It excludes ingestion, database storage, advisory matching and model assistance.
+
 ### Local review assistant
 
 Open a finding, enter a review question and choose **Ask locally**. Download the brief to retain the question, recorded status, source citation, missing metadata, suggested reading and activity record.

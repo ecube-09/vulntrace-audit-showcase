@@ -1,0 +1,432 @@
+{
+  "ruff": "0.17.7",
+  "rules": "F821,F823,B006,B012,S501,S506",
+  "grammars": "0.25.2/0.25.0/0.23.2/0.25.0",
+  "including_controls": {
+    "tp": 12,
+    "tn": 17,
+    "fp": 3,
+    "fn": 4,
+    "accuracy": 0.8056,
+    "precision": 0.8,
+    "recall": 0.75,
+    "f1": 0.7742
+  },
+  "benign_controls": [
+    {
+      "language": "python",
+      "alerts": [],
+      "outcome": "TN"
+    },
+    {
+      "language": "javascript",
+      "alerts": [
+        [
+          "JS-EVAL",
+          1
+        ]
+      ],
+      "outcome": "FP"
+    },
+    {
+      "language": "typescript",
+      "alerts": [
+        [
+          "JS-EVAL",
+          1
+        ]
+      ],
+      "outcome": "FP"
+    },
+    {
+      "language": "go",
+      "alerts": [
+        [
+          "GO-TLS-VERIFY",
+          3
+        ]
+      ],
+      "outcome": "FP"
+    }
+  ],
+  "paired_only": {
+    "tp": 12,
+    "tn": 16,
+    "fp": 0,
+    "fn": 4,
+    "accuracy": 0.875,
+    "precision": 1.0,
+    "recall": 0.75,
+    "f1": 0.8571
+  },
+  "in_profile": {
+    "tp": 12,
+    "tn": 12,
+    "fp": 0,
+    "fn": 0,
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+  },
+  "by_language": {
+    "go": {
+      "tp": 3,
+      "tn": 4,
+      "fp": 1,
+      "fn": 1,
+      "accuracy": 0.7778,
+      "precision": 0.75,
+      "recall": 0.75,
+      "f1": 0.75
+    },
+    "javascript": {
+      "tp": 3,
+      "tn": 4,
+      "fp": 1,
+      "fn": 1,
+      "accuracy": 0.7778,
+      "precision": 0.75,
+      "recall": 0.75,
+      "f1": 0.75
+    },
+    "python": {
+      "tp": 3,
+      "tn": 5,
+      "fp": 0,
+      "fn": 1,
+      "accuracy": 0.8889,
+      "precision": 1.0,
+      "recall": 0.75,
+      "f1": 0.8571
+    },
+    "typescript": {
+      "tp": 3,
+      "tn": 4,
+      "fp": 1,
+      "fn": 1,
+      "accuracy": 0.7778,
+      "precision": 0.75,
+      "recall": 0.75,
+      "f1": 0.75
+    }
+  },
+  "samples": [
+    {
+      "language": "python",
+      "case": "request",
+      "state": "vulnerable",
+      "target": "S501",
+      "alerts": [
+        [
+          "S501",
+          2
+        ]
+      ],
+      "outcome": "TP"
+    },
+    {
+      "language": "python",
+      "case": "request",
+      "state": "patched",
+      "target": "S501",
+      "alerts": [],
+      "outcome": "TN"
+    },
+    {
+      "language": "python",
+      "case": "yaml",
+      "state": "vulnerable",
+      "target": "S506",
+      "alerts": [
+        [
+          "S506",
+          2
+        ]
+      ],
+      "outcome": "TP"
+    },
+    {
+      "language": "python",
+      "case": "yaml",
+      "state": "patched",
+      "target": "S506",
+      "alerts": [],
+      "outcome": "TN"
+    },
+    {
+      "language": "python",
+      "case": "client",
+      "state": "vulnerable",
+      "target": "S501",
+      "alerts": [
+        [
+          "S501",
+          2
+        ]
+      ],
+      "outcome": "TP"
+    },
+    {
+      "language": "python",
+      "case": "client",
+      "state": "patched",
+      "target": "S501",
+      "alerts": [],
+      "outcome": "TN"
+    },
+    {
+      "language": "python",
+      "case": "token",
+      "state": "vulnerable",
+      "target": null,
+      "alerts": [],
+      "outcome": "FN"
+    },
+    {
+      "language": "python",
+      "case": "token",
+      "state": "patched",
+      "target": null,
+      "alerts": [],
+      "outcome": "TN"
+    },
+    {
+      "language": "javascript",
+      "case": "function",
+      "state": "vulnerable",
+      "target": "JS-EVAL",
+      "alerts": [
+        [
+          "JS-EVAL",
+          1
+        ]
+      ],
+      "outcome": "TP"
+    },
+    {
+      "language": "javascript",
+      "case": "function",
+      "state": "patched",
+      "target": "JS-EVAL",
+      "alerts": [],
+      "outcome": "TN"
+    },
+    {
+      "language": "javascript",
+      "case": "arrow",
+      "state": "vulnerable",
+      "target": "JS-EVAL",
+      "alerts": [
+        [
+          "JS-EVAL",
+          1
+        ]
+      ],
+      "outcome": "TP"
+    },
+    {
+      "language": "javascript",
+      "case": "arrow",
+      "state": "patched",
+      "target": "JS-EVAL",
+      "alerts": [],
+      "outcome": "TN"
+    },
+    {
+      "language": "javascript",
+      "case": "method",
+      "state": "vulnerable",
+      "target": "JS-EVAL",
+      "alerts": [
+        [
+          "JS-EVAL",
+          1
+        ]
+      ],
+      "outcome": "TP"
+    },
+    {
+      "language": "javascript",
+      "case": "method",
+      "state": "patched",
+      "target": "JS-EVAL",
+      "alerts": [],
+      "outcome": "TN"
+    },
+    {
+      "language": "javascript",
+      "case": "token",
+      "state": "vulnerable",
+      "target": null,
+      "alerts": [],
+      "outcome": "FN"
+    },
+    {
+      "language": "javascript",
+      "case": "token",
+      "state": "patched",
+      "target": null,
+      "alerts": [],
+      "outcome": "TN"
+    },
+    {
+      "language": "typescript",
+      "case": "function",
+      "state": "vulnerable",
+      "target": "JS-EVAL",
+      "alerts": [
+        [
+          "JS-EVAL",
+          1
+        ]
+      ],
+      "outcome": "TP"
+    },
+    {
+      "language": "typescript",
+      "case": "function",
+      "state": "patched",
+      "target": "JS-EVAL",
+      "alerts": [],
+      "outcome": "TN"
+    },
+    {
+      "language": "typescript",
+      "case": "arrow",
+      "state": "vulnerable",
+      "target": "JS-EVAL",
+      "alerts": [
+        [
+          "JS-EVAL",
+          1
+        ]
+      ],
+      "outcome": "TP"
+    },
+    {
+      "language": "typescript",
+      "case": "arrow",
+      "state": "patched",
+      "target": "JS-EVAL",
+      "alerts": [],
+      "outcome": "TN"
+    },
+    {
+      "language": "typescript",
+      "case": "method",
+      "state": "vulnerable",
+      "target": "JS-EVAL",
+      "alerts": [
+        [
+          "JS-EVAL",
+          1
+        ]
+      ],
+      "outcome": "TP"
+    },
+    {
+      "language": "typescript",
+      "case": "method",
+      "state": "patched",
+      "target": "JS-EVAL",
+      "alerts": [],
+      "outcome": "TN"
+    },
+    {
+      "language": "typescript",
+      "case": "token",
+      "state": "vulnerable",
+      "target": null,
+      "alerts": [],
+      "outcome": "FN"
+    },
+    {
+      "language": "typescript",
+      "case": "token",
+      "state": "patched",
+      "target": null,
+      "alerts": [],
+      "outcome": "TN"
+    },
+    {
+      "language": "go",
+      "case": "value",
+      "state": "vulnerable",
+      "target": "GO-TLS-VERIFY",
+      "alerts": [
+        [
+          "GO-TLS-VERIFY",
+          3
+        ]
+      ],
+      "outcome": "TP"
+    },
+    {
+      "language": "go",
+      "case": "value",
+      "state": "patched",
+      "target": "GO-TLS-VERIFY",
+      "alerts": [],
+      "outcome": "TN"
+    },
+    {
+      "language": "go",
+      "case": "pointer",
+      "state": "vulnerable",
+      "target": "GO-TLS-VERIFY",
+      "alerts": [
+        [
+          "GO-TLS-VERIFY",
+          3
+        ]
+      ],
+      "outcome": "TP"
+    },
+    {
+      "language": "go",
+      "case": "pointer",
+      "state": "patched",
+      "target": "GO-TLS-VERIFY",
+      "alerts": [],
+      "outcome": "TN"
+    },
+    {
+      "language": "go",
+      "case": "factory",
+      "state": "vulnerable",
+      "target": "GO-TLS-VERIFY",
+      "alerts": [
+        [
+          "GO-TLS-VERIFY",
+          3
+        ]
+      ],
+      "outcome": "TP"
+    },
+    {
+      "language": "go",
+      "case": "factory",
+      "state": "patched",
+      "target": "GO-TLS-VERIFY",
+      "alerts": [],
+      "outcome": "TN"
+    },
+    {
+      "language": "go",
+      "case": "token",
+      "state": "vulnerable",
+      "target": null,
+      "alerts": [],
+      "outcome": "FN"
+    },
+    {
+      "language": "go",
+      "case": "token",
+      "state": "patched",
+      "target": null,
+      "alerts": [],
+      "outcome": "TN"
+    }
+  ]
+}

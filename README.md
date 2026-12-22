@@ -2,16 +2,15 @@
 
 ## Showcase: verify a sign-in logging fix
 
-Can a status board keep a useful sign-in audit trail without logging the password? Start with the [status-board demo](https://github.com/ecube-09/vulntrace-status-board-demo). `PY-CREDENTIAL-LOG` links the `password` parameter in `audit.py` to the `logging.info` call. The rule runs during normal GitHub, ZIP and CLI scans; no model is required.
+Can a status board keep a useful sign-in audit trail without logging the password? This branch ships the application. The [main branch](https://github.com/ecube-09/vulntrace-audit-showcase) contains the sample and its test. `PY-CREDENTIAL-LOG` links the `password` parameter in `audit.py` to the `logging.info` call. The rule runs during normal GitHub, ZIP and CLI scans; no model is required.
 
 ### Reproduce the demo from a fresh clone
 
 Use Git, [uv](https://docs.astral.sh/uv/), Docker with Compose, and a macOS/Linux shell. Start Docker, then run:
 
 ```sh
-git clone --branch showcase/status-board-audit https://github.com/ecube-09/vulntrace.git
-git clone https://github.com/ecube-09/vulntrace-status-board-demo.git
-cd vulntrace
+git clone --branch showcase https://github.com/ecube-09/vulntrace-audit-showcase.git
+cd vulntrace-audit-showcase
 uv sync --locked --python 3.12
 ```
 
@@ -29,13 +28,13 @@ Keep `.env` for subsequent runs. From the application root:
 docker compose up -d --wait db
 uv run --locked alembic upgrade head
 docker build -t vulntrace-pytest:m5 runner
-uv run --locked python scripts/showcase_status_board.py ../vulntrace-status-board-demo
+uv run --locked python scripts/showcase_status_board.py
 uv run --locked uvicorn vulntrace.api:app --host 127.0.0.1 --port 8018
 ```
 
 Open <http://127.0.0.1:8018/>. Use the two `/scans/…` paths printed by the script; IDs depend on your database. Expect **5 findings + a failed test**, then **4 findings + a passed test**. The first failure is the expected result for the original logging call. The demo does not require Ollama or a frontend build.
 
-The script reads commit `8e74948` and creates two local snapshots with the same regression test and scripted requirement mappings. It keeps the original `audit.py` in the first snapshot and removes the password from its log call in the second. It prints workspace paths for each scan, the actual Docker test evidence, the fix diff and the published reports. Rerunning reuses the snapshots and records new test executions.
+The script imports the published [original](https://github.com/ecube-09/vulntrace-audit-showcase/commit/ad63179a8a6c7bb0e726069187cb40fde3fca951) and [fixed](https://github.com/ecube-09/vulntrace-audit-showcase/commit/90207487563f37ae6546bc1c9f22aa555391b90e) Git commits from this clone, sets up demo requirement mappings and runs the same test against each revision. Use a full Git clone so both commits are available. It prints workspace paths for each scan, the Docker test evidence, the fix diff and the published reports. Rerunning reuses the snapshots and records new test executions.
 
 | What to open | What to demonstrate |
 |---|---|

@@ -1,49 +1,13 @@
-"""Build and verify two derived snapshots of the pinned status-board fixture."""
-import argparse
-from io import BytesIO
+"""Scan and verify the two published revisions of this repository's status board."""
 from pathlib import Path
-import subprocess
-from zipfile import ZipFile, ZipInfo
 
-from vulntrace import archive, evidence, graph, investigation, verification
-from vulntrace.store import database
+from vulntrace import evidence, graph, investigation, verification
+from vulntrace.store import database, import_commit
 
 
-COMMIT = "8e749488be94d5f2c494c5ae56375dd496174d92"
+ORIGINAL = "ad63179a8a6c7bb0e726069187cb40fde3fca951"
+FIXED = "90207487563f37ae6546bc1c9f22aa555391b90e"
 ACTOR = "status-board-demo-seed"
-TEST = '''import logging
-
-from audit import record_sign_in
-
-
-def test_sign_in_audit(caplog):
-    account = "board-demo-user"
-    marker = "synthetic-test-marker"
-    with caplog.at_level(logging.INFO):
-        record_sign_in(account, marker)
-    assert any(account in message for message in caplog.messages), "Missing account in audit event"
-    assert marker not in caplog.text, "Sign-in credential appeared in the audit log"
-'''
-
-
-def snapshot_pair(db, checkout):
-    data = subprocess.check_output(["git", "-C", str(checkout), "archive", "--format=zip", COMMIT])
-    with ZipFile(BytesIO(data)) as source:
-        files = {item.filename: source.read(item) for item in source.infolist() if not item.is_dir()}
-    before = b'logging.info("Board sign-in: username=%s password=%s", username, password)'
-    after = b'logging.info("Board sign-in: username=%s", username)'
-    if files["audit.py"].count(before) != 1 or "test_sign_in.py" in files:
-        raise ValueError("Unexpected status-board fixture contents")
-    files["test_sign_in.py"] = TEST.encode()
-    ids = []
-    for call in (before, after):
-        files["audit.py"] = files["audit.py"].replace(before, call)
-        stream = BytesIO()
-        with ZipFile(stream, "w") as output:
-            for name, content in sorted(files.items()):
-                output.writestr(ZipInfo(name), content)
-        ids.append(archive.import_stream(db, stream, "status-board-audit-demo-v1")["snapshot_id"])
-    return ids
 
 
 def seed_contract(c, sid):
@@ -76,11 +40,10 @@ def seed_contract(c, sid):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("checkout", type=Path, help="Local clone of ecube-09/vulntrace-status-board-demo")
-    args = parser.parse_args()
     db = database()
-    base, fixed = snapshot_pair(db, args.checkout)
+    checkout = Path(__file__).resolve().parents[1]
+    base = import_commit(db, checkout, ORIGINAL)
+    fixed = import_commit(db, checkout, FIXED)
     for sid, origin, expected in [(base, None, "failed"), (fixed, base, "passed")]:
         with db.begin() as c:
             seed_contract(c, sid)

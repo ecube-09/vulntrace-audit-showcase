@@ -114,6 +114,21 @@ def test_offline_requests_advisory(pg, tmp_path, monkeypatch):
         assert candidate["severity"] is None
 
 
+def test_credential_trace_in_scan_review_and_export(pg, tmp_path, monkeypatch):
+    sid = capture(pg, tmp_path, monkeypatch, [
+        ("audit.py", 'import logging\ndef login(password):\n    logging.info("%s", password)\n'),
+        ("safe.py", 'import logging\ndef login(password):\n    logging.info("Signed in")\n'),
+    ])["snapshot_id"]
+    with TestClient(create_app(pg), base_url="http://localhost") as client:
+        scan = client.post(f"/api/snapshots/{sid}/scans").json()
+        item, = client.get(f"/api/scans/{scan['id']}/export").json()["findings"]
+        assert (item["rule_id"], item["path"], item["line_start"]) == ("PY-CREDENTIAL-LOG", "audit.py", 3)
+        assert item["analyzer"] == "vulntrace-python-flow"
+        assert [step["line"] for step in item["raw"]["trace"]] == [2, 3]
+        assert "How the value reaches the log" in client.get(f"/findings/{item['id']}").text
+        assert "No VulnTrace test run recorded" in client.get(f"/scans/{scan['id']}").text
+
+
 def test_scan_candidates_preserve_source_and_are_idempotent(pg, tmp_path, monkeypatch):
     sid = capture(pg, tmp_path, monkeypatch, [("code.py", "first = missing\nsecond = absent\n")])["snapshot_id"]
     with TestClient(create_app(pg), base_url="http://localhost") as client:
@@ -296,6 +311,10 @@ def test_archive_to_cited_report(pg, tmp_path, monkeypatch):
         result = c.get(f"/api/verification-runs/{payload['request_id']}").json()
         check, = result["report"]["checks"]
         assert (check["node"], check["outcome"]) == ("test_ops.py::test_owner", "failed")
+        result_page = c.get(f"/evidence/{check['evidence_ids'][0]}")
+        assert result_page.status_code == 200 and "JUnit diagnostic" in result_page.text
+        change_page = c.get(f"/changes/{comparison['id']}", params={"path": "controls.py"})
+        assert change_page.status_code == 200 and "-def owner(a,b): return a == b" in change_page.text
         symbols = {e["component_id"]: e["qualified_name"] for e in c.get(f"/api/snapshots/{target}/components").json()}
         observed = {(symbols[e["caller"]], symbols[e["callee"]]) for e in check["dispatch"]["edges"]}
         assert check["dispatch"]["profiled"] and ("invoke","Ownership.check") in observed
@@ -304,6 +323,9 @@ def test_archive_to_cited_report(pg, tmp_path, monkeypatch):
         a = post(f"snapshots/{base}/assess/{target}", environment_digest=env)
         before = post(f"assessments/{a['id']}/reports")
         scan = post(f"snapshots/{target}/scans")
+        scan_page = c.get(f"/scans/{scan['id']}").text
+        assert f'href="/evidence/{check["evidence_ids"][0]}"' in scan_page
+        assert f'href="/changes/{comparison["id"]}"' in scan_page
         assert [f["rule"] for f in scan["report"]["findings"]] == ["F821"]
         after = post(f"assessments/{a['id']}/reports")
         assert after == post(f"assessments/{a['id']}/reports") and before["id"] != after["id"]

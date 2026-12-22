@@ -32,6 +32,17 @@ class ImportedRun(Environment):
     report_xml: Annotated[str, StringConstraints(strip_whitespace=False, min_length=1, max_length=262144)]
 
 
+def diagnostic(report_xml: str) -> str | None:
+    """Read the diagnostic from the already validated single-case artifact."""
+    case = fromstring(report_xml, forbid_dtd=True).find(".//testcase")
+    if case is not None:
+        for tag in ("failure", "error", "skipped"):
+            node = case.find(tag)
+            if node is not None:
+                return node.get("message") or node.text or tag
+    return None
+
+
 def junit(run: ImportedRun, test: graph.Row) -> str:
     try:
         root = fromstring(run.report_xml, forbid_dtd=True)

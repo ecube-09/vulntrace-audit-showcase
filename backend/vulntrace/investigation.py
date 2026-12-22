@@ -15,7 +15,7 @@ from urllib.parse import urlencode
 
 from sqlalchemy import Connection, text
 
-from . import advisories, graph, impact, languages
+from . import advisories, graph, impact, languages, log_review
 
 
 RULES = "F821,F823,B006,B012,S501,S506"
@@ -119,6 +119,12 @@ def scan(c: Connection, sid: int) -> dict:
             (folder / name).write_text(body, encoding="utf-8")
             names[name] = f
             coverage["python"] += 1
+            for finding in log_review.matches(body):
+                finding.update(path=f["path"], sha256=f["sha256"],
+                               citation=source_url(sid, f["path"], finding["line"]))
+                observations.append((finding, {}))
+                if len(observations) > 10000:
+                    raise graph.Conflict("Scan exceeded the 10000 finding limit")
             advisory = advisories.match(f["path"], body)
             if advisory:
                 finding = {**advisory, "path": f["path"], "sha256": f["sha256"],
@@ -135,20 +141,20 @@ def scan(c: Connection, sid: int) -> dict:
                                            "column_end": end.get("column"), "raw_format": "ruff-json-lines",
                                            "raw": {**d, "filename": f["path"]}}))
     observations.sort(key=lambda pair: (pair[0]["path"], pair[0]["line"], pair[0]["column"], pair[0]["rule"]))
-    report = {"scanner": "ruff", "version": version("ruff"), "profile": "python-review-v2",
-              "advisories": [advisories.REQUESTS_TLS],
-              "rules": RULES.split(","), "git_commit": snap["git_commit"], "scanned_files": len(names),
+    report = {"scanner": "vulntrace-review", "version": version("ruff"), "profile": "python-review-v3",
+               "advisories": [advisories.REQUESTS_TLS],
+              "rules": [*RULES.split(","), log_review.RULE], "git_commit": snap["git_commit"], "scanned_files": len(names),
               "skipped_files": skipped, "findings": [finding for finding, _ in observations]}
     if any(languages.language(f["path"]) in languages.GRAMMARS for f in files):
-        report.update(scanner="vulntrace-review", profile="multi-review-v1",
-                      version=f"1:ruff{version('ruff')}:ts{languages.GRAMMAR_VERSION}",
+        report.update(profile="multi-review-v2",
+                      version=f"2:ruff{version('ruff')}:ts{languages.GRAMMAR_VERSION}",
                       scanned_files=sum(coverage.values()), languages=dict(coverage),
                       rules=[*report["rules"], "JS-EVAL", "GO-TLS-VERIFY"])
-        for finding in report["findings"]:
-            if "analyzer" not in finding:
-                advisory = finding.get("kind") == "advisory_version_match"
-                finding.update(analyzer="vulntrace-advisory" if advisory else "ruff",
-                               analyzer_version="python-review-v2" if advisory else version("ruff"), language="python")
+    for finding in report["findings"]:
+        if "analyzer" not in finding:
+            advisory = finding.get("kind") == "advisory_version_match"
+            finding.update(analyzer="vulntrace-advisory" if advisory else "ruff",
+                           analyzer_version="python-review-v2" if advisory else version("ruff"), language="python")
     return save_scan(c, sid, report, [detail for _, detail in observations])
 
 

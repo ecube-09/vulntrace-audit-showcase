@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block content %}
+<div class="intro"><h1>Source changes</h1><p class="lead"><a href="/inspect/{{ change.base_id }}">Snapshot {{ change.base_id }}</a> → <a href="/inspect/{{ change.target_id }}">Snapshot {{ change.target_id }}</a></p></div>
+<section class="panel"><h2>Changed files ({{ change.paths|length }})</h2>
+{% for path in change.paths %}<p><a href="?{{ query({'path':path}) }}">{{ path }}</a></p>{% endfor %}</section>
+{% if diff %}<section class="panel"><h2>{{ diff.path }}</h2><pre class="source" tabindex="0">{{ diff.lines|join('\n') }}</pre>
+{% if diff.limited %}<p>Showing the first 600 diff lines.</p>{% endif %}</section>{% endif %}
+<a href="/api/impact/{{ change.id }}">Change impact record</a>{% endblock %}

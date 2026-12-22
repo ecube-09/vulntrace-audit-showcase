@@ -40,6 +40,7 @@ def guidance(rule: str) -> str:
         "B012": "Move control flow outside finally and test that exceptions still propagate.",
         "S501": "Enable certificate verification and configure the appropriate trust store.",
         "S506": "Use a safe YAML loader and validate the resulting data.",
+        "PY-CREDENTIAL-LOG": "Keep the audit event and omit the credential. Test that the account is still recorded and a synthetic credential is absent from the emitted message.",
         "JS-EVAL": "Replace dynamic evaluation with a data parser or explicit operation dispatch.",
         "GO-TLS-VERIFY": "Use certificate and hostname verification with the intended trust roots.",
         "CVE-2024-35195": "Review the linked advisory, update the dependency and verify the installed version.",

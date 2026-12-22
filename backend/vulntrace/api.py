@@ -275,6 +275,23 @@ def create_app(engine: Engine | None = None) -> FastAPI:
     def verification_run(run_id: UUID, c: DB):
         return graph.one(c, "SELECT * FROM verification_runs WHERE id=:id", id=run_id)
 
+    @app.get("/evidence/{eid}", response_class=HTMLResponse)
+    def evidence_view(eid: graph.ID, c: DB):
+        record = evidence.read(c, eid)
+        requirement = graph.one(c, """SELECT title,description FROM invariant_versions
+            WHERE invariant_id=:iid AND version=:version""", iid=record["invariant_id"], version=record["version"])
+        return inspector.render("evidence", title=f"Test evidence {eid}", record=record,
+                                requirement=requirement, diagnostic=evidence.diagnostic(record["report_xml"]))
+
+    @app.get("/changes/{impact_id}", response_class=HTMLResponse)
+    def change_view(impact_id: graph.ID, c: DB, path: str | None = None):
+        change = graph.one(c, """SELECT id,base_id,target_id,report->'changed_files' AS paths
+            FROM impact_reports WHERE id=:id""", id=impact_id)
+        if path is None and len(change["paths"]) == 1:
+            path = change["paths"][0]
+        diff = revision_diff.read(c, impact_id, path) if path is not None else None
+        return inspector.render("changes", title=f"Source changes {impact_id}", change=change, diff=diff)
+
     @app.get("/api/snapshots/{sid}/source")
     def source(sid: graph.ID, path: str, line: graph.ID, c: DB, context: Annotated[int,Query(ge=0,le=25)]=2):
         return investigation.source(c, sid, path, line, context)
@@ -405,8 +422,11 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         saved = graph.one(c, """SELECT id,snapshot_id,report - 'findings' AS report,
             jsonb_array_length(report->'findings') AS total FROM scans WHERE id=:id""", id=scan_id)
         candidates = findings.list_for_scan(c, scan_id, (page - 1) * size, size)
+        runs = graph.rows(c, """SELECT id,impact_id,report FROM verification_runs
+            WHERE target_id=:sid ORDER BY created_at DESC,id DESC LIMIT 1""", sid=saved["snapshot_id"])
         return inspector.render("scan", title=f"Static scan {scan_id}", saved=saved, page=page,
-                                candidates=candidates, counts=findings.summary(c, scan_id))
+                                candidates=candidates, counts=findings.summary(c, scan_id),
+                                latest_run=next(iter(runs), None))
 
     @app.get("/findings/{finding_id}", response_class=HTMLResponse)
     def finding_view(finding_id: graph.ID, c: DB, after_sequence: findings.Cursor = 0):

@@ -1,5 +1,51 @@
 # VulnTrace: source code security review
 
+## Showcase: verify a sign-in logging fix
+
+Can a status board keep a useful sign-in audit trail without logging the password? Start with the [status-board demo](https://github.com/ecube-09/vulntrace-status-board-demo). `PY-CREDENTIAL-LOG` links the `password` parameter in `audit.py` to the `logging.info` call. The rule runs during normal GitHub, ZIP and CLI scans; no model is required.
+
+### Reproduce the demo from a fresh clone
+
+Use Git, [uv](https://docs.astral.sh/uv/), Docker with Compose, and a macOS/Linux shell. Start Docker, then run:
+
+```sh
+git clone --branch showcase/status-board-audit https://github.com/ecube-09/vulntrace.git
+git clone https://github.com/ecube-09/vulntrace-status-board-demo.git
+cd vulntrace
+uv sync --locked --python 3.12
+```
+
+On first setup, save a database password in the fresh clone’s ignored `.env` file:
+
+```sh
+(umask 077; set -C; password=$(openssl rand -hex 24) && printf '%s\n' \
+  "VULNTRACE_DB_PASSWORD=$password" \
+  "VULNTRACE_DATABASE_URL=postgresql+psycopg://vulntrace:$password@127.0.0.1:55432/vulntrace" > .env)
+```
+
+Keep `.env` for subsequent runs. From the application root:
+
+```sh
+docker compose up -d --wait db
+uv run --locked alembic upgrade head
+docker build -t vulntrace-pytest:m5 runner
+uv run --locked python scripts/showcase_status_board.py ../vulntrace-status-board-demo
+uv run --locked uvicorn vulntrace.api:app --host 127.0.0.1 --port 8018
+```
+
+Open <http://127.0.0.1:8018/>. Use the two `/scans/…` paths printed by the script; IDs depend on your database. Expect **5 findings + a failed test**, then **4 findings + a passed test**. The first failure is the expected result for the original logging call. The demo does not require Ollama or a frontend build.
+
+The script reads commit `8e74948` and creates two local snapshots with the same regression test and scripted requirement mappings. It keeps the original `audit.py` in the first snapshot and removes the password from its log call in the second. It prints workspace paths for each scan, the actual Docker test evidence, the fix diff and the published reports. Rerunning reuses the snapshots and records new test executions.
+
+| What to open | What to demonstrate |
+|---|---|
+| Original scan → `PY-CREDENTIAL-LOG` | Follow the parameter and call citations. This is source evidence that a value is passed to logging. |
+| Original scan → **Test evidence** | With INFO logging enabled, an ordinary sign-in emitted the synthetic credential. Read the failing assertion. |
+| Fixed scan → **Inspect the change**, then **Test evidence** | Only the logging call changed. The same test still requires the account in the event and now passes the credential-absence assertion. |
+| Fixed scan → findings | The logging finding disappeared. The four unrelated rule observations remain open for review. |
+
+The Python rule recognizes specific credential parameter names passed as positional arguments to standard module-level logging calls, directly or via one plain local copy, in a function’s straight-line prefix. It does not follow wrappers, branches or arbitrary expressions. The test result covers the exercised sign-in path under the recorded configuration.
+
 ## Mini-project scope and current limits
 
 The synopsis asks for a reproducible review of candidate findings on an authorized repository snapshot. A reviewer should be able to follow each observation back to the original file, see the available evidence and uncertainty, record a decision and export the result. Revision comparisons and requirement tests provide additional evidence.
@@ -118,7 +164,7 @@ The comparison workspace provides a filterable changed-file and symbol tree, bou
 
 ### 5. Scan source and run reviewed tests
 
-**Static scanning** runs a fixed Ruff profile (`F821`, `F823`, `B006`, `B012`, `S501`, `S506`) plus parser diagnostics and the offline Requests advisory check. A saved scan identifies its snapshot, scanner version, rules, skipped files and cited findings. A finding can direct a reviewer to a line; it does not change a requirement’s assurance state.
+**Static scanning** runs a fixed Ruff profile (`F821`, `F823`, `B006`, `B012`, `S501`, `S506`), the Python credential logging check, parser diagnostics and the offline Requests advisory check. A saved scan identifies its snapshot, scanner version, rules, skipped files and cited findings. A finding can direct a reviewer to a line; it does not change a requirement’s assurance state.
 
 Open **Review finding** on a scan to inspect a candidate’s source, analyzer record and decision history. Candidates start pending. A reviewer can mark one **confirmed**, **rejected** or **unresolved** and record a rationale. Later decisions append to the same candidate; if someone else has reviewed it since the page was opened, reload before deciding again. The **finding review** filter in Investigation history links back to each decision. Reviews do not change the original scan or a published assurance report.
 

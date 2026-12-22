@@ -14,6 +14,15 @@ Reviewed excerpts from {{ r.scanned_files }} of {{ r.indexed_files }} indexed fi
 <form data-action="/api/scans/{{ saved.id }}/model-review" data-next="/scans/" data-progress="Reviewing source with local Ollama. This can take several minutes…">
 <button class="btn">Run local model review</button><output aria-live="polite"></output></form></section>
 {% endif %}
+<section class="panel"><h2>Behavioral verification</h2>
+{% if latest_run %}<p>Latest test run for this snapshot. Each result applies to the named test.</p>
+{% for check in latest_run.report.checks %}<p><strong>{{ check.outcome }}</strong> · <code>{{ check.node }}</code>
+{% for eid in check.evidence_ids %} · <a href="/evidence/{{ eid }}">Test evidence #{{ eid }}</a>{% endfor %}</p>{% endfor %}
+{% if latest_run.report.blocked %}<p>{{ latest_run.report.blocked|length }} blocked selection(s).</p>{% endif %}
+<a href="/api/verification-runs/{{ latest_run.id }}">Run record (JSON)</a>
+{% if latest_run.impact_id %} · <a href="/changes/{{ latest_run.impact_id }}">Inspect the change</a>{% endif %}
+{% else %}<p>No VulnTrace test run recorded for this snapshot. Static findings alone do not verify behavior.</p>
+<a href="/api/snapshots/{{ saved.snapshot_id }}/history">Snapshot evidence history</a>{% endif %}</section>
 <section class="panel"><div class="sectionhead"><h2>Findings ({{ saved.total }})</h2><a href="/api/scans/{{ saved.id }}">Scan record ↗</a></div>
 <p>{% for status, count in counts.items() %}<strong>{{ count }}</strong> {{ status }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
 {% if r.skipped_files %}<p><strong>Partial coverage</strong> · {{ r.skipped_files|length }} skipped. See Rules and coverage below.</p>{% endif %}

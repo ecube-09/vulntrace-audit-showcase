@@ -5,7 +5,11 @@
 <div class="intro"><h1>{{ f.rule_id }}</h1><p class="lead">{{ f.message }}</p>
 <a href="/inspect/{{ f.snapshot_id }}/source?{{ query({'path':f.path,'line':f.line_start}) }}"><code>{{ f.path }}:{{ f.line_start }}</code> →</a></div>
 
-{% if f.kind == 'model_candidate' %}
+{% if f.kind == 'credential_log_flow' %}
+<section class="panel"><h2>How the value reaches the log</h2><ol>
+{% for step in f.raw.trace %}<li>{{ step.label }} · <a href="/inspect/{{ f.snapshot_id }}/source?{{ query({'path':f.path,'line':step.line}) }}">{{ f.path }}:{{ step.line }}</a></li>{% endfor %}
+</ol><p>This trace follows a credential-named argument in source. Whether a message is emitted depends on the caller and logging configuration.</p></section>
+{% elif f.kind == 'model_candidate' %}
 <section class="panel"><h2>Model suggestion · requires review</h2>
 {% for e in f.raw.evidence %}<p><a href="{{ e.citation }}">{{ e.path }}:{{ e.line }}</a></p><pre>{{ e.quote }}</pre>{% endfor %}
 <h3>Suggested remediation</h3><p>{{ f.raw.remediation }}</p><h3>What to verify</h3><p>{{ f.raw.uncertainty }}</p></section>

@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block content %}
+<p class="crumb"><a href="/inspect/{{ record.snapshot_id }}">Snapshot {{ record.snapshot_id }}</a> / Evidence {{ record.id }}</p>
+<div class="intro"><h1>{{ requirement.title }}</h1><p class="lead">{{ requirement.description }}</p></div>
+<section class="panel"><h2>{{ record.outcome|capitalize }}</h2>
+<p><code>{{ record.dependencies.test_key[0] }}::{{ record.dependencies.test_key[2] }}</code></p>
+<p>Exit code {{ record.exit_code }} · {{ record.executed_at }}</p>
+{% if diagnostic %}<h3>JUnit diagnostic</h3><pre class="source">{{ diagnostic }}</pre>{% endif %}
+<details><summary>Original JUnit result</summary><pre class="source">{{ record.report_xml }}</pre></details></section>
+<section class="panel"><h2>Execution record</h2><p>Commit: <code>{{ record.git_commit }}</code></p>
+<p>Environment digest: <code>{{ record.environment_digest }}</code></p>
+<a href="/api/evidence/{{ record.id }}">Evidence JSON</a></section>{% endblock %}

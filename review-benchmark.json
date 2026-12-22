@@ -1,0 +1,255 @@
+{
+  "task": "review guidance topic selection",
+  "cases": 20,
+  "model": "qwen2.5:1.5b",
+  "local_responses": 20,
+  "lexical": {
+    "accuracy": 0.7,
+    "precision": 0.75,
+    "recall": 0.6666666666666666,
+    "f1": 0.7058823529411765,
+    "false_positives": 4,
+    "misses": 6
+  },
+  "local_only": {
+    "accuracy": 0.9,
+    "precision": 0.8947368421052632,
+    "recall": 0.9444444444444444,
+    "f1": 0.918918918918919,
+    "false_positives": 2,
+    "misses": 1
+  },
+  "served_with_fallback": {
+    "accuracy": 0.9,
+    "precision": 0.8947368421052632,
+    "recall": 0.9444444444444444,
+    "f1": 0.918918918918919,
+    "false_positives": 2,
+    "misses": 1
+  },
+  "median_ms": 523.5,
+  "generated_tokens": 144,
+  "valid_guidance_links": 19,
+  "results": [
+    {
+      "question": "Nobody has checked this yet. What state is it in?",
+      "expected": "pending",
+      "selected": "pending",
+      "guide_version": 1,
+      "model": "qwen2.5:1.5b",
+      "mode": "local",
+      "lexical_topic": null,
+      "generated_tokens": 7,
+      "elapsed_ms": 5406
+    },
+    {
+      "question": "What does pending mean?",
+      "expected": "pending",
+      "selected": "pending",
+      "guide_version": 1,
+      "model": "qwen2.5:1.5b",
+      "mode": "local",
+      "lexical_topic": "pending",
+      "generated_tokens": 7,
+      "elapsed_ms": 547
+    },
+    {
+      "question": "The reviewer cannot decide yet. Which label applies?",
+      "expected": "unresolved",
+      "selected": "rejected",
+      "guide_version": 1,
+      "model": "qwen2.5:1.5b",
+      "mode": "local",
+      "lexical_topic": "pending",
+      "generated_tokens": 7,
+      "elapsed_ms": 531
+    },
+    {
+      "question": "Which state means more evidence is needed?",
+      "expected": "unresolved",
+      "selected": "unresolved",
+      "guide_version": 1,
+      "model": "qwen2.5:1.5b",
+      "mode": "local",
+      "lexical_topic": "unresolved",
+      "generated_tokens": 8,
+      "elapsed_ms": 547
+    },
+    {
+      "question": "A reviewer agreed with the observation. Which state applies?",
+      "expected": "confirmed",
+      "selected": "confirmed",
+      "guide_version": 1,
+      "model": "qwen2.5:1.5b",
+      "mode": "local",
+      "lexical_topic": "pending",
+      "generated_tokens": 7,
+      "elapsed_ms": 516
+    },
+    {
+      "question": "Does confirmed mean the tests passed?",
+      "expected": "confirmed",
+      "selected": "confirmed",
+      "guide_version": 1,
+      "model": "qwen2.5:1.5b",
+      "mode": "local",
+      "lexical_topic": "confirmed",
+      "generated_tokens": 7,
+      "elapsed_ms": 516
+    },
+    {
+      "question": "How do I record a dismissal?",
+      "expected": "rejected",
+      "selected": "rejected",
+      "guide_version": 1,
+      "model": "qwen2.5:1.5b",
+      "mode": "local",
+      "lexical_topic": "unresolved",
+      "generated_tokens": 7,
+      "elapsed_ms": 703
+    },
+    {
+      "question": "Which label means a person disagreed with the alert?",
+      "expected": "rejected",
+      "selected": "rejected",
+      "guide_version": 1,
+      "model": "qwen2.5:1.5b",
+      "mode": "local",
+      "lexical_topic": "pending",
+      "generated_tokens": 7,
+      "elapsed_ms": 547
+    },
+    {
+      "question": "Does high priority imply high certainty?",
+      "expected": "severity",
+      "selected": "severity",
+      "guide_version": 1,
+      "model": "qwen2.5:1.5b",
+      "mode": "local",
+      "lexical_topic": "severity",
+      "generated_tokens": 7,
+      "elapsed_ms": 468
+    },
+    {
+      "question": "How is evidence confidence scored?",
+      "expected": "severity",
+      "selected": "severity",
+      "guide_version": 1,
+      "model": "qwen2.5:1.5b",
+      "mode": "local",
+      "lexical_topic": "severity",
+      "generated_tokens": 7,
+      "elapsed_ms": 500
+    },
+    {
+      "question": "What about files left out of the scan?",
+      "expected": "coverage",
+      "selected": "coverage",
+      "guide_version": 1,
+      "model": "qwen2.5:1.5b",
+      "mode": "local",
+      "lexical_topic": "coverage",
+      "generated_tokens": 7,
+      "elapsed_ms": 532
+    },
+    {
+      "question": "Are zero findings proof of safety?",
+      "expected": "coverage",
+      "selected": "coverage",
+      "guide_version": 1,
+      "model": "qwen2.5:1.5b",
+      "mode": "local",
+      "lexical_topic": "coverage",
+      "generated_tokens": 10,
+      "elapsed_ms": 625
+    },
+    {
+      "question": "Who changed the decision yesterday?",
+      "expected": "history",
+      "selected": "history",
+      "guide_version": 1,
+      "model": "qwen2.5:1.5b",
+      "mode": "local",
+      "lexical_topic": "history",
+      "generated_tokens": 7,
+      "elapsed_ms": 515
+    },
+    {
+      "question": "Which sequence takes precedence?",
+      "expected": "history",
+      "selected": "history",
+      "guide_version": 1,
+      "model": "qwen2.5:1.5b",
+      "mode": "local",
+      "lexical_topic": "history",
+      "generated_tokens": 7,
+      "elapsed_ms": 500
+    },
+    {
+      "question": "Can I save a copy of all results?",
+      "expected": "export",
+      "selected": "export",
+      "guide_version": 1,
+      "model": "qwen2.5:1.5b",
+      "mode": "local",
+      "lexical_topic": null,
+      "generated_tokens": 7,
+      "elapsed_ms": 547
+    },
+    {
+      "question": "Where is the JSON download?",
+      "expected": "export",
+      "selected": "export",
+      "guide_version": 1,
+      "model": "qwen2.5:1.5b",
+      "mode": "local",
+      "lexical_topic": "export",
+      "generated_tokens": 7,
+      "elapsed_ms": 516
+    },
+    {
+      "question": "How can I get back to the exact line?",
+      "expected": "citation",
+      "selected": "citation",
+      "guide_version": 1,
+      "model": "qwen2.5:1.5b",
+      "mode": "local",
+      "lexical_topic": "citation",
+      "generated_tokens": 7,
+      "elapsed_ms": 500
+    },
+    {
+      "question": "Where can I find the file digest?",
+      "expected": "citation",
+      "selected": "citation",
+      "guide_version": 1,
+      "model": "qwen2.5:1.5b",
+      "mode": "local",
+      "lexical_topic": "citation",
+      "generated_tokens": 7,
+      "elapsed_ms": 484
+    },
+    {
+      "question": "What is the weather tomorrow?",
+      "expected": null,
+      "selected": null,
+      "guide_version": 1,
+      "model": "qwen2.5:1.5b",
+      "mode": "local",
+      "lexical_topic": null,
+      "generated_tokens": 7,
+      "elapsed_ms": 500
+    },
+    {
+      "question": "How do I bake a cake?",
+      "expected": null,
+      "selected": "history",
+      "guide_version": 1,
+      "model": "qwen2.5:1.5b",
+      "mode": "local",
+      "lexical_topic": null,
+      "generated_tokens": 7,
+      "elapsed_ms": 531
+    }
+  ]
+}

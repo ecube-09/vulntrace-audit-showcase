@@ -11,6 +11,8 @@
 <h3>Suggested remediation</h3><p>{{ f.raw.remediation }}</p><h3>What to verify</h3><p>{{ f.raw.uncertainty }}</p></section>
 {% endif %}
 <section class="panel"><h2>Finding review</h2>
+<p>Scanner severity · {{ f.severity or 'not reported' }} &nbsp; Evidence confidence · unscored</p>
+<p><strong>Suggested action if applicable</strong> · {{ suggested_action }}</p>
 <p>Current decision: <strong>{{ f.status }}</strong> · sequence {{ f.sequence }}</p>
 <p>This decision concerns the scanner observation. It does not change a test result or requirement assessment.</p>
 <form class="formpanel" data-json="/api/findings/{{ f.id }}/reviews"
@@ -24,6 +26,17 @@
 <button class="btn">Save finding review</button><output aria-live="polite"></output>
 </form><a href="/findings/{{ f.id }}">Reload current decision</a></section>
 
+<section class="panel"><h2>Review assistant</h2>
+<p>Ask about review states, evidence, coverage or reports. Local Qwen selects a guidance entry.
+Only the question and built-in guidance go to Ollama. Leave out code and confidential details.</p>
+<form id="review-help" class="formpanel" data-id="{{ f.id }}" data-sequence="{{ f.sequence }}">
+<label>Question<input name="question" required maxlength="180" value="What does {{ f.status }} mean?"></label>
+<button class="btn" type="submit">Ask locally</button>
+</form>
+<div id="review-reply" aria-live="polite"></div>
+<a id="review-download" hidden download="review-brief-{{ f.id }}.json">Download brief and activity record</a>
+</section>
+<script defer src="/static/review-help.js"></script>
 <section class="panel"><h2>Decision history</h2>
 {% for review in reviews %}<article class="record" id="decision-{{ review.sequence }}">
 <h3>#{{ review.sequence }} · {{ review.status }}</h3><small>{{ review.actor }} · <time>{{ review.reviewed_at }}</time></small>

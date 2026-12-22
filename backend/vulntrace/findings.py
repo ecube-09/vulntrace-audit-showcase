@@ -10,6 +10,7 @@ from .investigation import source_url
 
 Cursor = Annotated[int, Field(ge=0, le=2**31 - 1)]
 REVIEW_PAGE_SIZE = 100
+STATUSES = ("pending", "confirmed", "rejected", "unresolved")
 
 
 class Decision(graph.Input):
@@ -21,6 +22,48 @@ class Decision(graph.Input):
 
 def cited(row: graph.Row) -> graph.Row:
     return {**row, "source_citation": source_url(row["snapshot_id"], row["path"], row["line_start"])}
+
+
+def summary(c: Connection, scan_id: int) -> graph.Row:
+    counts = dict.fromkeys(STATUSES, 0)
+    for row in graph.rows(c, """SELECT status, count(*) AS n FROM reviewed_candidate_findings
+            WHERE scan_id=:scan GROUP BY status""", scan=scan_id):
+        counts[row["status"]] = row["n"]
+    return counts
+
+
+def guidance(rule: str) -> str:
+    return {
+        "F821": "Check the name and its imports. Define it before use and test the affected branch.",
+        "F823": "Review the variable scope and initialize the local value on each relevant branch.",
+        "B006": "Create a fresh mutable value inside the function for each call.",
+        "B012": "Move control flow outside finally and test that exceptions still propagate.",
+        "S501": "Enable certificate verification and configure the appropriate trust store.",
+        "S506": "Use a safe YAML loader and validate the resulting data.",
+        "JS-EVAL": "Replace dynamic evaluation with a data parser or explicit operation dispatch.",
+        "GO-TLS-VERIFY": "Use certificate and hostname verification with the intended trust roots.",
+        "CVE-2024-35195": "Review the linked advisory, update the dependency and verify the installed version.",
+    }.get(rule, "Check the original diagnostic, review the affected code and add a regression test.")
+
+
+def export(c: Connection, scan_id: int) -> graph.Row:
+    scan = graph.one(c, """SELECT id,snapshot_id,digest,created_at,report - 'findings' AS report
+        FROM scans WHERE id=:scan""", scan=scan_id)
+    rows = graph.rows(c, """SELECT f.*, r.actor, r.rationale, r.reviewed_at
+        FROM reviewed_candidate_findings f LEFT JOIN candidate_reviews r
+        ON r.finding_id=f.id AND r.sequence=f.sequence
+        WHERE f.scan_id=:scan ORDER BY f.ordinal""", scan=scan_id)
+    counts = dict.fromkeys(STATUSES, 0)
+    for row in rows:
+        counts[row["status"]] += 1
+        row["review"] = {key: row.pop(key) for key in
+                         ("status", "sequence", "actor", "rationale", "reviewed_at")}
+        row["source_citation"] = source_url(scan["snapshot_id"], row["path"], row["line_start"])
+        row["suggested_action"] = guidance(row["rule_id"])
+    return {"schema": "vulntrace.scan-review.v1", "scan": scan, "review_counts": counts,
+            "limitations": "Static observations only. Severity is scanner supplied. Evidence confidence "
+                           "is unscored. Skipped files and behavior outside the rules remain unknown.",
+            "findings": rows}
 
 
 def list_for_scan(c: Connection, scan_id: int, after_ordinal: int, limit: int) -> graph.Row:
@@ -41,7 +84,7 @@ def read(c: Connection, finding_id: int, after_sequence: int) -> graph.Row:
     reviews = graph.rows(c, """SELECT * FROM candidate_reviews WHERE finding_id=:finding AND sequence>:cursor
         ORDER BY sequence LIMIT :limit""", finding=finding_id, cursor=after_sequence, limit=REVIEW_PAGE_SIZE + 1)
     page = reviews[:REVIEW_PAGE_SIZE]
-    return {"finding": cited(finding), "reviews": page,
+    return {"finding": cited(finding), "reviews": page, "suggested_action": guidance(finding["rule_id"]),
             "next_after_sequence": page[-1]["sequence"] if len(reviews) > REVIEW_PAGE_SIZE else None}
 
 

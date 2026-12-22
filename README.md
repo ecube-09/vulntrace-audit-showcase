@@ -1,5 +1,40 @@
 # VulnTrace: security assurance across repository revisions
 
+## Mini-project scope and current limits
+
+The synopsis asks for a reproducible review of candidate findings on an authorized repository snapshot. A reviewer should be able to follow each observation back to the original file, see the available evidence and uncertainty, record a decision and export the result. Revision comparisons and requirement tests provide additional evidence.
+
+| Stage | What the current prototype provides |
+|---|---|
+| Capture | Git commits or managed ZIP snapshots with source locations and digests across the four languages below. |
+| Static analysis | A limited set of diagnostics. Some report ordinary code errors. A match alone cannot establish a vulnerability. |
+| Investigation | Source citations, structural relationships, read-only model tools and local semantic lookup of review guidance. Repository-wide semantic search and autonomous vulnerability investigation remain outside this implementation. |
+| Review | Open `/scans/{id}` for totals and skipped files. Follow a finding to inspect its original record and rule-based suggested action. Severity comes from the scanner. Evidence confidence remains unscored. |
+| Export | **Download review report (JSON)** or use `GET /api/scans/{id}/export`. The report includes scan metadata, all candidates in ordinal order and their latest decisions. The digest identifies the saved scan. Decisions can change between exports. Treat diagnostics and reviewer notes as confidential. |
+
+Pending means nobody has reviewed a candidate. Unresolved means a reviewer recorded uncertainty. A rejected observation is a review decision. Counting rejections alone cannot measure scanner accuracy.
+
+For the synopsis evaluation, use independently labelled cases and record missed cases as well as reported ones. Compare each completed stage on the same cases. Report unresolved cases separately, disclose the denominator for location accuracy and record elapsed time and resource use. The examples below do not establish precision, recall, F1 or a speed improvement.
+
+### Local review assistant
+
+Open a finding, enter a review question and choose **Ask locally**. Download the brief to retain the question, recorded status, source citation, missing metadata, suggested reading and activity record.
+
+The assistant makes one request to Ollama on loopback port 11434 with the locally installed `qwen2.5:1.5b` model. It sends the typed question and nine built-in guidance entries. Keep confidential content out of the question. The app reads snapshot metadata separately and excludes source, findings and review notes from the prompt. The downloaded brief may contain private metadata.
+
+Qwen chooses a topic ID or abstains. Only built-in guidance is displayed. The recorded decision and its explanation come from the database status. The model has no tools or write access. Limits include one active generation per process, 180 question characters, 32 generated tokens and a 15-second socket timeout. Busy, unavailable or invalid responses trigger a labelled keyword fallback.
+
+### Review guidance benchmark
+
+Run `python scripts/benchmark_review.py` in the project environment. [Recorded results](review-benchmark.json) cover 18 synthetic review questions and two unrelated controls. Exact accuracy includes correct abstentions. Micro precision, recall and F1 cover the nine help topics. Selecting the wrong topic counts as both a false positive and a miss.
+
+| Method | Exact accuracy | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|
+| Keyword overlap | 14/20 | 75.0% | 66.7% | 70.6% |
+| Local Qwen | 18/20 | 89.5% | 94.4% | 91.9% |
+
+All 20 requests reached the local model. Median elapsed time was 523.5 ms and total generated tokens were 144. One unresolved case matched rejection and one unrelated cooking question matched history. These are small, author-written tests of guidance retrieval. They provide no estimate of vulnerability detection rates.
+
 ## What the project is supposed to do
 
 VulnTrace helps an engineer answer a question that comes up during code review: **“After this change, what evidence do we have that our security requirements still hold?”** A reviewer chooses a baseline and a target revision of a repository. VulnTrace shows what changed, which requirements depend on the changed code, which tests cover those requirements, and where each result came from.

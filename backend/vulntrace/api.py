@@ -17,6 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from . import (
     annotations, archive, evidence, findings, graph, impact, inspector, investigation, revision_diff, structure, workspace,
 )
+from . import review_assistant
 from .store import database, import_commit
 from .languages import language
 from .repository import IndexErrorDetail, commit_summary
@@ -266,6 +267,15 @@ def create_app(engine: Engine | None = None) -> FastAPI:
     def scan_record(scan_id: graph.ID, c: DB):
         return graph.one(c, "SELECT * FROM scans WHERE id=:id", id=scan_id)
 
+    @app.get("/api/scans/{scan_id}/export")
+    def export_scan(scan_id: graph.ID, c: DB):
+        from fastapi.encoders import jsonable_encoder
+
+        return JSONResponse(jsonable_encoder(findings.export(c, scan_id)), headers={
+            "Content-Disposition": f'attachment; filename="vulntrace-scan-{scan_id}.json"',
+            "Cache-Control": "no-store",
+        })
+
     @app.get("/api/scans/{scan_id}/findings")
     def scan_findings(scan_id: graph.ID, c: DB, after_ordinal: findings.Cursor = 0,
                       limit: Annotated[int, Query(ge=1, le=100)] = 50):
@@ -274,6 +284,17 @@ def create_app(engine: Engine | None = None) -> FastAPI:
     @app.get("/api/findings/{finding_id}")
     def finding_record(finding_id: graph.ID, c: DB, after_sequence: findings.Cursor = 0):
         return findings.read(c, finding_id, after_sequence)
+
+    @app.post("/api/findings/{finding_id}/brief")
+    def review_brief(finding_id: graph.ID, data: review_assistant.Question, request: Request):
+        with request.app.state.db.connect() as c:
+            record = graph.one(c, """SELECT f.id,f.scan_id,f.snapshot_id,f.status,f.sequence,f.severity,
+                f.path,f.line_start,f.source_sha256,s.git_commit,f.analyzer,f.analyzer_version,
+                f.rule_id,f.fingerprint FROM reviewed_candidate_findings f
+                JOIN snapshots s ON s.id=f.snapshot_id WHERE f.id=:id""",
+                id=finding_id)
+        return JSONResponse(review_assistant.answer(data.question, findings.cited(record)),
+                            headers={"Cache-Control": "no-store"})
 
     @app.post("/api/findings/{finding_id}/reviews", status_code=201)
     def review_finding(finding_id: graph.ID, data: findings.Decision, c: DB):
@@ -338,7 +359,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             jsonb_array_length(report->'findings') AS total FROM scans WHERE id=:id""", id=scan_id)
         candidates = findings.list_for_scan(c, scan_id, (page - 1) * size, size)
         return inspector.render("scan", title=f"Static scan {scan_id}", saved=saved, page=page,
-                                candidates=candidates)
+                                candidates=candidates, counts=findings.summary(c, scan_id))
 
     @app.get("/findings/{finding_id}", response_class=HTMLResponse)
     def finding_view(finding_id: graph.ID, c: DB, after_sequence: findings.Cursor = 0):

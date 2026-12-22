@@ -173,6 +173,16 @@ def test_candidate_review_decisions_are_explicit_and_append_only(pg, tmp_path, m
             assert client.post(path + "/reviews", json={**body, "expected_sequence": sequence}).status_code == 409
         detail = client.get(path).json()
         assert detail["finding"]["status"] == "rejected"
+        download = client.get(f"/api/scans/{scan['id']}/export")
+        assert download.headers["content-disposition"].startswith("attachment")
+        report = download.json()
+        assert report["scan"]["digest"] == scan["digest"]
+        assert report["review_counts"] == dict(pending=0, confirmed=0, rejected=1, unresolved=0)
+        item, = report["findings"]
+        assert item["raw"] == detail["finding"]["raw"]
+        assert item["review"]["sequence"] == 3
+        assert item["review"]["rationale"] == decision["rationale"]
+        assert client.get("/api/scans/999999/export").status_code == 404
         assert [(r["sequence"], r["status"], r["actor"]) for r in detail["reviews"]] == [
             (1, "confirmed", "reviewer"), (2, "unresolved", "reviewer"), (3, "rejected", "reviewer")
         ]

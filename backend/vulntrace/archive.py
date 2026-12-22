@@ -1,5 +1,4 @@
 """Bounded ZIP intake. Build Git objects without extracting repository paths."""
-import fcntl
 from hashlib import sha256
 from io import BytesIO
 import os
@@ -92,8 +91,17 @@ def import_bytes(db: Engine, raw: bytes, collection: str) -> dict:
             raise ValueError("Could not store ZIP as Git objects")
         return proc.stdout.strip()
 
-    with (store / (collection + ".lock")).open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with (store / (collection + ".lock")).open("ab") as lock:
+        # Closing the handle releases the collection lock on both platforms.
+        if os.name == "nt":
+            import msvcrt
+
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(lock, fcntl.LOCK_EX)
         marker = root / ".vulntrace-archive"
         if not root.exists():
             root.mkdir(mode=0o700)

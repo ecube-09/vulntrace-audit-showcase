@@ -3,6 +3,10 @@
 <div class="intro"><p class="kicker"><i></i> Static observation</p><h1>Scanner findings<span class="period">.</span></h1>
 <p class="lead">{{ r.scanner }} checked {{ r.scanned_files }} source files. Each finding points to the source captured at this commit.</p></div>
 <section class="panel"><div class="sectionhead"><h2>Findings ({{ saved.total }})</h2><a href="/api/scans/{{ saved.id }}">Scan record ↗</a></div>
+<p>{% for status, count in counts.items() %}<strong>{{ count }}</strong> {{ status }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+{% if r.skipped_files %}<p><strong>Partial coverage</strong> · {{ r.skipped_files|length }} skipped. See Rules and coverage below.</p>{% endif %}
+<p>Results cover only the listed checks. A scan with no findings cannot establish that the code is secure.</p>
+<p><a href="/api/scans/{{ saved.id }}/export">Download review report (JSON)</a> · Includes all pages, scanner records and latest reviewer notes.</p>
 {% if r.advisories %}<p>Offline package-version checks: {% for a in r.advisories %}<a href="{{ a.url }}">{{ a.id }}</a>{% endfor %}. Matches identify affected declarations; they do not verify runtime behavior.</p>{% endif %}
 {% for f in candidates.findings %}<article class="record" id="observation-{{ f.ordinal }}">
 <small>{{ f.rule_id }} · Review: {{ f.status }}</small><h3>{{ f.message }}</h3>

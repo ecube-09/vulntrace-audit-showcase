@@ -4,10 +4,11 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="page-type" content="software"><meta name="site-kind" content="software">
   <meta name="theme-color" content="#0d1117"><meta name="description" content="Compare repository revisions and inspect the evidence behind security requirements.">
+  <script src="/static/theme.js"></script>
   <meta property="og:title" content="{{ title }} · VulnTrace"><meta property="og:description" content="Local repository assurance workspace">
   <title>{{ title }} · VulnTrace</title><link rel="icon" href="/static/mark.svg">
   {% if view != 'application' %}<link rel="stylesheet" href="/static/workspace.css"><script defer src="/static/workspace.js"></script>{% endif %}
-  <link rel="stylesheet" href="/static/shell.css">
+  <link rel="stylesheet" href="/static/shell.css?v=light-mode-1">
   {% if view == 'application' %}<link rel="stylesheet" href="/static/app/style.css"><script type="module" src="/static/app/workspace.js"></script>{% endif %}
   <script defer src="/static/shell.js"></script>
 </head>
@@ -23,15 +24,18 @@
   ('/history','Investigation history','M3 11a9 9 0 1 1 2 7 M3 4v7h7 M12 6v6l4 2')
 ] %}
 {% set active = route if route is defined else ('/history' if view in ['report','reports'] else '/repositories') %}
+{% macro appearance() -%}
+<button type="button" class="theme-switch" role="switch" aria-checked="false" hidden>Light mode<span aria-hidden="true"></span></button>
+{%- endmacro %}
 <a class="skip-link" href="#main">Skip to content</a>
-<details class="mobile-nav"><summary>Workspace menu</summary><nav aria-label="Mobile workspace">{% for href,label,d in links %}<a href="{{ href }}">{{ label }}</a>{% endfor %}<a href="/intake">Import snapshot</a><a href="/docs">Documentation</a></nav></details>
+<details class="mobile-nav"><summary>Workspace menu</summary><nav aria-label="Mobile workspace">{% for href,label,d in links %}<a href="{{ href }}">{{ label }}</a>{% endfor %}<a href="/intake">Import snapshot</a><a href="/docs">Documentation</a>{{ appearance() }}</nav></details>
 <aside class="sidebar">
   <a class="vt-brand" href="/"><img src="/static/mark.svg" width="29" height="29" alt="">VulnTrace</a>
   <div class="side-group">Workspace</div>
   <nav aria-label="Workspace">{% for href,label,d in links %}
     <a href="{{ href }}" {% if active==href %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ d }}"/></svg>{{ label }}</a>
   {% endfor %}</nav>
-  <div class="side-bottom"><a href="/docs">Documentation <span>↗</span></a><div><i></i> Local workspace</div></div>
+  <div class="side-bottom"><a href="/docs">Documentation <span>↗</span></a>{{ appearance() }}<div><i></i> Local workspace</div></div>
 </aside>
 <div class="workspace-body">
   <div class="topbar"><div class="breadcrumb"><a href="/">Workspace</a><span>/</span>{{ title }}</div>

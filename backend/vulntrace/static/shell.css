@@ -28,3 +28,41 @@ button:hover,.button:hover{background:var(--elevated);border-color:#56677e;text-
 @media(prefers-reduced-motion:no-preference){a,button{transition:background-color .12s,border-color .12s}button:active:not(:disabled),.button:active{transform:translateY(1px)}}
 @media print{.sidebar,.mobile-nav,.topbar{display:none}.workspace-body{margin:0}#main{padding:0}}
 .global-search label{margin:0;font:12px Host,sans-serif;color:var(--text)}.global-search input{min-width:0}.focus-heading h2{font-size:18px}
+
+.theme-switch {
+  width: 100%; min-height: 44px; padding: 8px 11px; justify-content: space-between;
+  background: transparent; color: var(--secondary); border: 0; font-size: 13px;
+}
+.theme-switch[hidden] { display: none }
+.theme-switch > span {
+  display: flex; align-items: center; width: 28px; height: 16px; padding: 2px;
+  border: 1px solid currentColor; border-radius: 12px;
+}
+.theme-switch > span::after {
+  content: ""; width: 10px; height: 10px; border-radius: 50%; background: currentColor;
+}
+.theme-switch[aria-checked=true] > span {
+  justify-content: flex-end; background: var(--accent); border-color: var(--accent); color: white;
+}
+
+:root[data-theme=light] {
+  color-scheme: light;
+  --bg: #f6f8fa; --surface: #fff; --sidebar: #f0f3f6; --elevated: #e7edf3;
+  --text: #1f2935; --secondary: #4e5d6c; --muted: var(--secondary); --border: #c8d1db;
+  --accent: #1859a5; --verified: #196739; --failed: #a63530;
+  --warning: #805500; --inconclusive: #515c88; --missing: #576575;
+}
+[data-theme=light] :is(.sidebar nav a, .side-bottom a, .mobile-nav nav a) { color: var(--text) }
+[data-theme=light] :is(.sidebar nav a:hover, .sidebar nav a[aria-current], .mobile-nav nav a:hover) {
+  background: #e0ebf8; color: var(--accent);
+}
+[data-theme=light] .sidebar nav a[aria-current] { box-shadow: inset 2px 0 var(--accent) }
+[data-theme=light] :is(.focus-comparison, .focus-foot) { background: var(--sidebar); border-color: var(--border) }
+[data-theme=light] .focus-heading { border-color: var(--border) }
+[data-theme=light] .revision { background: var(--surface); border-color: var(--border) }
+[data-theme=light] :is(.revision code, .snapshot-row code, .revision-pair > span) { color: var(--secondary) }
+[data-theme=light] .source-diff .added { color: var(--verified) }
+[data-theme=light] .source-diff .removed { color: var(--failed) }
+[data-theme=light] .inspector pre { background: var(--surface); color: var(--text) }
+[data-theme=light] .source em { color: var(--secondary) }
+[data-theme=light] .source .selected { background: #e0ebf8 }

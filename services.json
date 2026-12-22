@@ -1,0 +1,5 @@
+[
+  {"name": "Build queue", "state": "busy"},
+  {"name": "Release feed", "state": "ready"},
+  {"name": "Docs mirror", "state": "ready"}
+]

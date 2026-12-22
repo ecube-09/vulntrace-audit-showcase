@@ -1,11 +1,23 @@
 {% extends "base.html" %}{% block content %}
-<p class="crumb"><a href="/">Snapshots</a> / Intake</p>
-<section class="split intro"><div><p class="kicker"><i></i> Source intake</p><h1>Import a<br>snapshot<span class="period">.</span></h1>
+{% if review_start %}
+<div class="intro"><h1>Review source code</h1></div>
+<section class="split" aria-label="Source options"><form class="formpanel" data-action="/api/github" data-scan-upload data-github>
+<label for="github-url">Public GitHub repository</label><input type="url" id="github-url" name="url" required maxlength="220" placeholder="https://github.com/owner/repo">
+<p class="meta">Default branch</p><button class="btn btn--primary">Scan GitHub repository</button><output aria-live="polite"></output></form>
+<form class="formpanel" id="upload" data-scan-upload><label for="file">Source ZIP</label>
+<input type="file" id="file" accept=".zip,application/zip" required>
+<button class="btn btn--primary">Scan source</button><output aria-live="polite"></output></form></section>
+<section class="panel"><h2>Recent scans and model reviews</h2>
+{% for s in recent %}<a class="entry" href="/scans/{{ s.id }}"><b>{{ s.scanner }} #{{ s.id }}</b><span>{{ s.findings }} candidates</span><time>{{ s.created_at }}</time></a>
+{% else %}<p>No source reviewed yet.</p>{% endfor %}</section>
+{% else %}
+<p class="crumb"><a href="/">Workspace</a> / Intake</p>
+<section class="split intro"><div><h1>Import a snapshot</h1>
 <p class="lead">Use the same collection name for each ZIP version you want to compare. VulnTrace records the archive digest and a synthetic Git commit.</p></div>
 <form class="formpanel" id="upload"><h2>ZIP archive</h2>
 <label for="collection">Collection name</label><input id="collection" name="collection" required maxlength="64" pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]*" placeholder="billing-service">
 <label for="file">Repository files</label><input type="file" id="file" accept=".zip,application/zip" required>
-<p class="meta">Indexes Python, JavaScript, TypeScript, JSX, TSX and Go. 16 MiB compressed · 4,000 entries · regular files only</p>
+<p class="meta">Indexes Python, JavaScript, TypeScript, JSX, TSX and Go. Regular files only</p>
 <button class="btn btn--primary">Import snapshot ↗</button><output aria-live="polite"></output></form></section>
 <section class="panel"><h2>Local Git commit</h2><p>From the project root, point the CLI at a worktree and its full commit ID.</p>
 <pre>uv run vulntrace import "$REPOSITORY" "$COMMIT"</pre>
@@ -13,4 +25,5 @@
 <label for="local-path">Repository path under the configured Git root</label><input name="path" id="local-path" required placeholder="service">
 <label for="commit">Full commit ID</label><input name="commit" id="commit" pattern="([0-9a-f]{40}|[0-9a-f]{64})" required>
 <button class="btn">Index Git snapshot</button><output aria-live="polite"></output></form>{% endif %}</section>
+{% endif %}
 {% endblock %}

@@ -1,6 +1,7 @@
 {% extends "base.html" %}{% block content %}
 <p class="crumb"><a href="/inspect/{{ excerpt.snapshot_id }}">Snapshot {{ excerpt.snapshot_id }}</a> / Source citation</p>
-<div class="intro"><p class="kicker"><i></i> Stored source</p><h1>{{ excerpt.path|basename }}</h1><p class="meta">{{ excerpt.path }} · {{ excerpt.git_commit[:12] }}</p></div>
+<div class="intro"><h1>{{ excerpt.path|basename }}</h1><p class="meta">{{ excerpt.path }} · {{ excerpt.git_commit[:12] }}</p></div>
 <section class="panel"><div class="sectionhead"><h2>Line {{ excerpt.line }}</h2><a href="{{ excerpt.citation }}">Citation JSON ↗</a></div>
+<form><input type="hidden" name="path" value="{{ excerpt.path }}"><label>Go to line <input type="number" name="line" min="1" max="{{ excerpt.total_lines }}" value="{{ excerpt.line }}" required></label> of {{ excerpt.total_lines }} <button class="btn">Go</button></form>
 <pre class="source">{% for row in excerpt.lines %}{% set n=excerpt.start_line+loop.index0 %}<span {% if n==excerpt.line %}class="selected"{% endif %}><em>{{ n }}</em> {{ row }}</span>
 {% endfor %}</pre><p class="meta">Source SHA-256 <code>{{ excerpt.sha256 }}</code></p></section>{% endblock %}

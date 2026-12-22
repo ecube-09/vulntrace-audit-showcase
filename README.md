@@ -1,8 +1,10 @@
-# VulnTrace: security assurance across repository revisions
+# VulnTrace: source code security review
 
 ## What the project is supposed to do
 
-VulnTrace helps an engineer answer a question that comes up during code review: **“After this change, what evidence do we have that our security requirements still hold?”** A reviewer chooses a baseline and a target revision of a repository. VulnTrace shows what changed, which requirements depend on the changed code, which tests cover those requirements, and where each result came from.
+Open `/` and paste a public GitHub repository URL to scan its default branch, or upload a source ZIP to work offline. Neither option requires a previous revision. From the rule scan, select **Run local model review** to examine the indexed code independently of rule matches. This first model pass looks for object-authorization concerns and sensitive logging. The comparison and assurance workspace remains available at `/overview`.
+
+The optional model pass requires Ollama on `127.0.0.1:11434` and installed local weights (`ollama pull qwen2.5:7b`). It uses the [structured output API](https://docs.ollama.com/capabilities/structured-outputs), not a hosted fallback. Each accepted suggestion must quote lines from the source packet the model received. Inspect the candidate’s reasoning and suggested fix before accepting it. Reviewed line ranges and incomplete coverage are recorded; files in separate packets are not reasoned over together.
 
 For example, changing an ownership check is a reason to revisit the requirement “a user can access only their own record.” The change alone does not show that another user can access the record. A reviewer can follow the dependency to the test, run it against the target, and inspect the assertion that passed or failed. If nobody has reviewed the dependency or executed the check, the workspace shows what is missing.
 

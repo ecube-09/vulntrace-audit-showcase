@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% block content %}
-<div class="intro"><p class="kicker"><i></i> Published assessments</p><h1>Assurance reports<span class="period">.</span></h1><p class="lead">Each report preserves the evidence used for an assessment and lists static findings separately.</p></div>
+<div class="intro"><h1>Assurance reports</h1></div>
 <section class="panel"><div class="sectionhead"><h2>Report register</h2><span class="meta">{{ reports|length }} published</span></div>
 {% for r in reports %}<a class="entry" href="/reports/{{ r.id }}"><strong>Report {{ r.id }}</strong><code>Snapshot {{ r.base_id }} → {{ r.target_id }}</code><span>{{ r.created_at.strftime('%Y-%m-%d') }} →</span></a>
 {% else %}<div class="empty"><h3>No reports published</h3><p>Open a <a href="/">snapshot</a>, save an assessment under Verification evidence, then publish its report.</p></div>{% endfor %}</section>{% endblock %}

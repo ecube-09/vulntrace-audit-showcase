@@ -3,44 +3,36 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="page-type" content="software"><meta name="site-kind" content="software">
-  <meta name="theme-color" content="#0d1117"><meta name="description" content="Compare repository revisions and inspect the evidence behind security requirements.">
+  <meta name="theme-color" content="#0d1117"><meta name="description" content="Review source code for security risks and inspect the evidence for each finding.">
   <script src="/static/theme.js"></script>
   <meta property="og:title" content="{{ title }} · VulnTrace"><meta property="og:description" content="Local repository assurance workspace">
   <title>{{ title }} · VulnTrace</title><link rel="icon" href="/static/mark.svg">
-  {% if view != 'application' %}<link rel="stylesheet" href="/static/workspace.css"><script defer src="/static/workspace.js"></script>{% endif %}
+  {% if view != 'application' %}<link rel="stylesheet" href="/static/workspace.css"><script defer src="/static/workspace.js?v=source-review-4"></script>{% endif %}
   <link rel="stylesheet" href="/static/shell.css?v=light-mode-1">
   {% if view == 'application' %}<link rel="stylesheet" href="/static/app/style.css"><script type="module" src="/static/app/workspace.js"></script>{% endif %}
-  <script defer src="/static/shell.js"></script>
 </head>
 <body class="{{ 'application' if view=='application' else 'inspector' }}">
 <!-- Software investigation workspace. Revision pairs and source citations are the primary visual material. -->
 {% set links = [
-  ('/','Overview','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'),
-  ('/repositories','Repositories','M3 5h7l2 3h9v12H3z'),
-  ('/comparisons','Comparisons','M6 3v13m-3-3 3 3 3-3 M18 21V8m-3 3 3-3 3 3'),
-  ('/graph','Dependency graph','M2 9h6v6H2z M16 2h6v6h-6z M16 16h6v6h-6z M8 12h4V5h4 M12 12v7h4'),
-  ('/requirements','Requirements','M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5'),
-  ('/verification','Verification','M12 2l8 3v7c0 4-5 8-8 10-3-2-8-6-8-10V5z M8 12l3 3 5-6'),
-  ('/history','Investigation history','M3 11a9 9 0 1 1 2 7 M3 4v7h7 M12 6v6l4 2')
+  ('/','Review code','M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5'),
+  ('/repositories','Source library','M3 5h7l2 3h9v12H3z'),
+  ('/history','Scan history','M3 11a9 9 0 1 1 2 7 M3 4v7h7 M12 6v6l4 2')
 ] %}
-{% set active = route if route is defined else ('/history' if view in ['report','reports'] else '/repositories') %}
+{% set active = route if route is defined else ('/history' if view in ['scan','finding'] else '/repositories') %}
 {% macro appearance() -%}
 <button type="button" class="theme-switch" role="switch" aria-checked="false" hidden>Light mode<span aria-hidden="true"></span></button>
 {%- endmacro %}
 <a class="skip-link" href="#main">Skip to content</a>
-<details class="mobile-nav"><summary>Workspace menu</summary><nav aria-label="Mobile workspace">{% for href,label,d in links %}<a href="{{ href }}">{{ label }}</a>{% endfor %}<a href="/intake">Import snapshot</a><a href="/docs">Documentation</a>{{ appearance() }}</nav></details>
+<details class="mobile-nav"><summary>Workspace menu</summary><nav aria-label="Mobile workspace">{% for href,label,d in links %}<a href="{{ href }}">{{ label }}</a>{% endfor %}<a href="/docs">Documentation</a>{{ appearance() }}</nav></details>
 <aside class="sidebar">
   <a class="vt-brand" href="/"><img src="/static/mark.svg" width="29" height="29" alt="">VulnTrace</a>
-  <div class="side-group">Workspace</div>
   <nav aria-label="Workspace">{% for href,label,d in links %}
     <a href="{{ href }}" {% if active==href %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ d }}"/></svg>{{ label }}</a>
   {% endfor %}</nav>
-  <div class="side-bottom"><a href="/docs">Documentation <span>↗</span></a>{{ appearance() }}<div><i></i> Local workspace</div></div>
+  <div class="side-bottom"><a href="/docs">Documentation <span>↗</span></a>{{ appearance() }}</div>
 </aside>
 <div class="workspace-body">
   <div class="topbar"><div class="breadcrumb"><a href="/">Workspace</a><span>/</span>{{ title }}</div>
-    <form action="/search" class="global-search" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg>
-    <label for="global-query">Search</label><input id="global-query" name="q" type="search" maxlength="160" aria-label="Search workspace" placeholder="Workspace"><kbd>/</kbd></form>
   </div>
   <main id="main" tabindex="-1">{% block content %}{% endblock %}</main>
 </div>

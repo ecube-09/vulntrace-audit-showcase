@@ -29,8 +29,8 @@ def database() -> Engine:
     return create_engine(url, hide_parameters=True)
 
 
-def import_commit(db: Engine | Connection, root: Path, commit: str) -> int:
-    revision = read_revision(root, commit)
+def import_commit(db: Engine | Connection, root: Path, commit: str, *, archive_input=False) -> int:
+    revision = read_revision(root, commit, archive_input=archive_input)
     indexed = [(s, index_source(s.path, s.content) if s.content is not None
                 else Index(warnings=[s.warning or "not indexed"])) for s in revision.sources]
     with (db.begin() if isinstance(db, Engine) else nullcontext(db)) as con:

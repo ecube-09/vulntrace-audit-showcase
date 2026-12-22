@@ -51,8 +51,7 @@
   Ruff checks include undefined names and selected unsafe configuration
   patterns. A clean scan does not establish functional correctness, coverage of authorization
   logic, or deployment security. No production services are contacted.
-- ZIP limits: 16 MiB compressed, 32 MiB expanded, 4,000 entries, 8 MiB per file, plus the
-  source index limits above. Stored/deflated regular files only. Enclosing directories are retained;
+- ZIP intake streams stored/deflated files through temporary disk storage without a fixed archive size limit. Symlinks are skipped. Enclosing directories are retained;
   ZIP versions must use consistent layouts and the same collection to compare meaningfully.
   Collection names are case-insensitive. The archive store uses POSIX file locks.
 - JavaScript/TypeScript scans recognize direct `eval` calls; Go scans recognize the literal field `InsecureSkipVerify: true`. These are syntax observations, not type resolution or runtime findings. Malformed UTF-8 or syntax is skipped rather than passed through Ruff.

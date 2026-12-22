@@ -2,20 +2,22 @@
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from tempfile import TemporaryFile
+from http.client import HTTPException as HTTPClientError
 import os
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy import Connection, Engine
 from sqlalchemy.exc import OperationalError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.concurrency import run_in_threadpool
 
 from . import (
-    annotations, archive, evidence, findings, graph, impact, inspector, investigation, revision_diff, structure, workspace,
+    annotations, archive, evidence, findings, graph, impact, inspector, investigation, model_review, revision_diff, structure, workspace,
 )
 from .store import database, import_commit
 from .languages import language
@@ -71,15 +73,32 @@ def create_app(engine: Engine | None = None) -> FastAPI:
     async def conflict(_: Request, exc: graph.Conflict):
         return JSONResponse({"detail": str(exc)}, status_code=409)
 
-    pages = {"/": "Overview", "/repositories": "Repositories", "/comparisons": "Comparisons",
-             "/graph": "Dependency graph", "/requirements": "Requirements",
-             "/verification": "Verification", "/history": "Investigation history", "/search": "Search"}
+    @app.get("/", response_class=HTMLResponse)
+    def review_home(c: DB):
+        recent = graph.rows(c, """SELECT id,report->>'scanner' AS scanner,
+            jsonb_array_length(report->'findings') AS findings, created_at FROM scans ORDER BY id DESC LIMIT 6""")
+        return inspector.render("intake", title="Review code", route="/", review_start=True, recent=recent)
 
-    def workspace_page(request: Request):
-        return inspector.render("application", title=pages[request.url.path], route=request.url.path)
+    def review_redirect():
+        return RedirectResponse("/")
 
-    for path in pages:
-        app.add_api_route(path, workspace_page, response_class=HTMLResponse, include_in_schema=False)
+    for path in ("/overview", "/comparisons", "/graph", "/requirements", "/verification", "/search"):
+        app.add_api_route(path, review_redirect, include_in_schema=False)
+
+    @app.get("/history", response_class=HTMLResponse)
+    def scan_history(c: DB, page: graph.ID = 1):
+        rows = graph.rows(c, """SELECT id, snapshot_id, report->>'scanner' AS scanner,
+            jsonb_array_length(report->'findings') AS findings FROM scans
+            ORDER BY id DESC LIMIT 51 OFFSET :offset""", offset=(page-1)*50)
+        return inspector.render("browse", title="Scan history", route="/history",
+                                rows=rows[:50], more=len(rows)>50, page=page)
+
+    @app.get("/repositories", response_class=HTMLResponse)
+    def source_library(c: DB, sid: graph.ID | None = None):
+        if sid is not None:
+            return RedirectResponse(f"/inspect/{sid}")
+        return inspector.render("browse", title="Source library", route="/repositories",
+                                rows=graph.snapshots(c)[::-1])
 
     @app.get("/api/workspace/snapshots")
     def inventory(c: DB):
@@ -118,11 +137,16 @@ def create_app(engine: Engine | None = None) -> FastAPI:
 
     @app.get("/inspect/{sid}", response_class=HTMLResponse)
     def inspect(sid: graph.ID, c: DB, q: str = "", page: graph.ID = 1):
-        return inspector.show(c, sid, q, page)
+        graph.snapshot(c, sid)
+        rows = graph.rows(c, """SELECT path FROM source_files WHERE snapshot_id=:sid
+            AND strpos(lower(path), lower(:q))>0 ORDER BY path LIMIT 51 OFFSET :offset""",
+            sid=sid, q=q, offset=(page-1)*50)
+        return inspector.render("browse", title=f"Source files · snapshot {sid}", route="/repositories",
+                                sid=sid, q=q, rows=rows[:50], more=len(rows)>50, page=page)
 
     @app.get("/inspect/{sid}/trace/{cid}", response_class=HTMLResponse)
     def witness(sid: graph.ID, cid: graph.ID, c: DB):
-        return inspector.witness(c, sid, cid)
+        return RedirectResponse(f"/inspect/{sid}")
 
     @app.get("/api/snapshots")
     def snapshots(c: DB):
@@ -262,6 +286,20 @@ def create_app(engine: Engine | None = None) -> FastAPI:
     def scan(sid: graph.ID, c: WriteDB):
         return investigation.scan(c, sid)
 
+    @app.post("/api/scans/{scan_id}/model-review", status_code=201)
+    def run_model_review(scan_id: graph.ID, request: Request):
+        if request.headers.get("origin") != str(request.base_url).rstrip("/"):
+            raise HTTPException(403, "Model review requires a same-origin request.")
+        if not model_review.busy.acquire(blocking=False):
+            raise HTTPException(409, "A model review is already running. Retry after it finishes.")
+        try:
+            saved = model_review.review(request.app.state.db, scan_id)
+            return {"id": saved["id"]}
+        except model_review.ModelUnavailable as exc:
+            raise HTTPException(503, str(exc)) from exc
+        finally:
+            model_review.busy.release()
+
     @app.get("/api/scans/{scan_id}")
     def scan_record(scan_id: graph.ID, c: DB):
         return graph.one(c, "SELECT * FROM scans WHERE id=:id", id=scan_id)
@@ -289,7 +327,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
 
     @app.get("/intake", response_class=HTMLResponse)
     def intake():
-        return inspector.render("intake", title="Import a snapshot", local_git=bool(os.getenv("VULNTRACE_GIT_ROOT")))
+        return review_redirect()
 
     @app.post("/api/workspace/import-git",status_code=201)
     def local_import(data:dict[str,str],request:Request):
@@ -309,27 +347,36 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             raise HTTPException(422,"Repository or commit unavailable, or index limits exceeded") from exc
         return {"snapshot_id":sid}
 
+    @app.post("/api/github", status_code=201)
+    def github_import(request: Request, url: Annotated[str, Query(max_length=220)]):
+        if request.headers.get("origin") != str(request.base_url).rstrip("/"):
+            raise HTTPException(403, "Repository import requires a same-origin request.")
+        try:
+            return archive.import_github(request.app.state.db, url)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except (OSError, HTTPClientError) as exc:
+            raise HTTPException(502, "GitHub download failed. Retry or upload a ZIP.") from exc
+
     @app.post("/api/archives/{collection}", status_code=201)
     async def zip_upload(collection: str, request: Request):
         if request.headers.get("content-type") != "application/zip":
             raise HTTPException(415, "Send the ZIP as application/zip")
-        data = bytearray()
-        async for chunk in request.stream():
-            if len(data) + len(chunk) > 16 << 20:
-                raise HTTPException(413, "ZIP exceeds 16 MiB")
-            data.extend(chunk)
         try:
-            return await run_in_threadpool(archive.import_bytes, request.app.state.db, bytes(data), collection)
+            with TemporaryFile() as stream:
+                async for chunk in request.stream():
+                    await run_in_threadpool(stream.write, chunk)
+                return await run_in_threadpool(archive.import_stream, request.app.state.db, stream, collection)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
     @app.get("/reports", response_class=HTMLResponse)
     def reports(c: DB):
-        return inspector.reports(c)
+        return RedirectResponse("/history")
 
     @app.get("/reports/{rid}", response_class=HTMLResponse)
     def report_view(rid: graph.ID, c: DB):
-        return inspector.render("report", title=f"Assurance report {rid}", saved=saved_report(rid, c))
+        return RedirectResponse("/history")
 
     @app.get("/scans/{scan_id}", response_class=HTMLResponse)
     def scan_view(scan_id: graph.ID, c: DB, page: graph.ID = 1):

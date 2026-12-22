@@ -148,15 +148,19 @@ def scan(c: Connection, sid: int) -> dict:
                 advisory = finding.get("kind") == "advisory_version_match"
                 finding.update(analyzer="vulntrace-advisory" if advisory else "ruff",
                                analyzer_version="python-review-v2" if advisory else version("ruff"), language="python")
+    return save_scan(c, sid, report, [detail for _, detail in observations])
+
+
+def save_scan(c, sid, report, details):
     params = {"s": sid, "d": impact.digest(report), "r": json.dumps(report)}
     inserted = graph.rows(c, """INSERT INTO scans(snapshot_id,digest,report) VALUES(:s,:d,CAST(:r AS jsonb))
                             ON CONFLICT DO NOTHING RETURNING *""", **params)
     saved = inserted[0] if inserted else graph.one(c, "SELECT * FROM scans WHERE snapshot_id=:s AND digest=:d", **params)
-    if observations:
+    if report["findings"]:
         # The guard also fills in a scan saved by an older writer during an upgrade.
         c.execute(text("""SELECT vt_publish_scan_findings(:scan, CAST(:details AS jsonb))
             WHERE NOT EXISTS (SELECT 1 FROM candidate_findings WHERE scan_id=:scan)"""),
-            {"scan": saved["id"], "details": json.dumps([detail for _, detail in observations])})
+            {"scan": saved["id"], "details": json.dumps(details)})
     return saved
 
 

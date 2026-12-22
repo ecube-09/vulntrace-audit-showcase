@@ -107,9 +107,11 @@ def test_shared_middleware_returns_only_confirmed_dependent_invariants(pg, clien
     direct = propose(auth, invariant_id=ia, version=1)
     review(direct)
     assert [x["mapping_path"] for x in trace(auth)] == [[{"mapping_id": direct, "review_sequence": 1}]]
-    assert "Revised account requirement" in client.get(f"/inspect/{sid}").text
-    html = client.get(f"/inspect/{sid}/trace/{auth}").text
-    assert "account-login" in html and "own-record" not in html
+    source = client.get(f"/inspect/{sid}")
+    assert source.status_code == 200 and "service.py" in source.text
+    assert "Revised account requirement" not in source.text
+    legacy = client.get(f"/inspect/{sid}/trace/{auth}", follow_redirects=False)
+    assert legacy.status_code == 307 and legacy.headers["location"] == f"/inspect/{sid}"
 
 
 def test_scope_and_write_validation(pg, client, tmp_path):

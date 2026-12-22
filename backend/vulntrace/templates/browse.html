@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block content %}
+<h1>{{ title }}</h1>
+{% if sid %}<form><label for="path-query">Filter files</label> <input id="path-query" name="q" value="{{ q }}"><button class="btn">Filter</button></form>
+<form data-action="/api/snapshots/{{ sid }}/scans" data-next="/scans/"><button class="btn">Scan source</button><output aria-live="polite"></output></form>{% endif %}
+<section class="panel">
+{% for row in rows %}
+{% if sid %}<a class="entry" href="/inspect/{{ sid }}/source?{{ query({'path':row.path,'line':1}) }}">{{ row.path }}</a>
+{% elif route == '/history' %}<a class="entry" href="/scans/{{ row.id }}">{{ row.scanner }} #{{ row.id }} · Snapshot {{ row.snapshot_id }} · {{ row.findings }} candidates</a>
+{% else %}<a class="entry" href="/inspect/{{ row.id }}">{{ row.path|basename }} · Snapshot {{ row.id }}</a>{% endif %}
+{% else %}<p>No records found.</p>{% endfor %}
+</section>
+{% if page %}<div class="pager">{% if page > 1 %}<a href="?{{ query({'page':page-1,'q':q|default('')}) }}">Previous</a>{% endif %}
+{% if more %}<a href="?{{ query({'page':page+1,'q':q|default('')}) }}">Next</a>{% endif %}</div>{% endif %}
+{% endblock %}

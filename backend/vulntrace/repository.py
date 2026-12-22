@@ -50,7 +50,7 @@ def _git(root: Path, limit: int, *args: str) -> bytes:
         return data
 
 
-def read_revision(root: Path, commit: str) -> Revision:
+def read_revision(root: Path, commit: str, *, archive_input=False) -> Revision:
     root = root.resolve(strict=True)
     if not (root / ".git").exists():
         raise IndexErrorDetail("Expected the root of a local Git worktree")
@@ -75,14 +75,14 @@ def read_revision(root: Path, commit: str) -> Revision:
             path = raw_path.decode("utf-8")
         except UnicodeError as exc:
             raise IndexErrorDetail("Non-UTF-8 indexed paths are unsupported") from exc
-        if len(sources) >= 2_000:
+        if not archive_input and len(sources) >= 2_000:
             raise IndexErrorDetail("More than 2000 indexable paths")
         if mode not in (b"100644", b"100755") or kind != b"blob":
             sources.append(Source(path, None, "link or submodule not indexed"))
             continue
         length = int(size)
         total += length
-        if length > 1 << 20 or total > 32 << 20:
+        if not archive_input and (length > 1 << 20 or total > 32 << 20):
             raise IndexErrorDetail("Indexed source exceeds 1 MiB/file or 32 MiB/snapshot")
         data = _git(root, length, "cat-file", "blob", oid.decode("ascii"))
         if len(data) != length:

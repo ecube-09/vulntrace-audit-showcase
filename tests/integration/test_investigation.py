@@ -11,7 +11,6 @@ from threading import Barrier
 import time
 from uuid import uuid4
 from urllib.request import urlopen
-from urllib.parse import urlsplit
 from zipfile import ZipFile, ZipInfo
 
 from fastapi.testclient import TestClient
@@ -35,17 +34,17 @@ def zipped(files):
 
 @pytest.mark.parametrize("entries", [[("../outside", "")], [(".git/config", "")],
                                     [("a", ""), ("a/b", "")], [("A/x", ""), ("a/y", "")],
-                                    [("C:\\test", "")], [("large", b"x" * (8*1024*1024+1))]])
+                                    [("C:\\test", "")]])
 def test_reject_unsafe_zip(entries):
-    with pytest.raises(ValueError):
-        archive.members(zipped(entries))
+    with ZipFile(BytesIO(zipped(entries))) as source, pytest.raises(ValueError):
+        archive.members(source)
 
 
 def test_zip_special_files():
     link = ZipInfo("linked")
     link.external_attr = (stat.S_IFLNK | 0o777) << 16
-    with pytest.raises(ValueError, match="member type"):
-        archive.members(zipped([(link, "/somewhere")]))
+    with ZipFile(BytesIO(zipped([(link, "/somewhere"), ("large", b"x" * (8*1024*1024+1))]))) as source:
+        assert [name for name, _, _ in archive.members(source)] == ["large"]
 
 
 def capture(pg, tmp_path, monkeypatch, files):
@@ -272,8 +271,8 @@ def test_archive_to_cited_report(pg, tmp_path, monkeypatch):
         assert c.post(record+"/notes",json={**note,"body":"different"}).status_code==409
         assert len(c.get(record+"/notes").json())==1
         assert c.get("/api/workspace/history?kind=note").json()[0]["sid"]==target
-        if os.getenv("VULNTRACE_TEST_BROWSER"):
-            check_comparison_browser(c, comparison, target_has_run=False)
+        legacy = c.get("/comparisons", params={"impact": comparison["id"]}, follow_redirects=False)
+        assert legacy.status_code == 307 and legacy.headers["location"] == "/"
         launch_url = f"/api/snapshots/{target}/verify"
         payload = {"request_id":str(uuid4()),"impact_id":comparison["id"]}
         monkeypatch.delenv("VULNTRACE_WEB_VERIFY",raising=False)
@@ -312,7 +311,8 @@ def test_archive_to_cited_report(pg, tmp_path, monkeypatch):
         for v in [*r["static_scans"], *r["test_evidence"], *r["related_runs_at_publication"]]:
             assert c.get(v["citation"]).status_code == 200
         assert c.get(r["related_runs_at_publication"][0]["impact_citation"]).status_code == 200
-        assert c.get(f"/reports/{after['id']}").status_code == 200
+        legacy = c.get(f"/reports/{after['id']}", follow_redirects=False)
+        assert legacy.status_code == 307 and legacy.headers["location"] == "/history"
         summary = c.get("/api/workspace/overview").json()
         assert summary["counts"]["attention_runs"] == 1
         assert summary["runs"][0]["id"] == result["id"]
@@ -320,70 +320,10 @@ def test_archive_to_cited_report(pg, tmp_path, monkeypatch):
         records = c.get("/api/workspace/history?kind=evidence").json()
         assert {v["sid"] for v in records} == {base, target}
         assert all(v["kind"] == "evidence" for v in records)
-        if os.getenv("VULNTRACE_TEST_BROWSER"):
-            check_comparison_browser(c, comparison, target_has_run=True)
-
-
-def check_comparison_browser(client, comparison, target_has_run):
-    """Serve the browser from this test's actual FastAPI app and isolated PostgreSQL schema."""
-    from playwright.sync_api import expect, sync_playwright
-
-    def serve(route):
-        parts = urlsplit(route.request.url)
-        response = client.request(route.request.method, parts.path + ("?" + parts.query if parts.query else ""),
-                                  content=route.request.post_data,
-                                  headers={k:v for k,v in route.request.headers.items()
-                                           if k in ("content-type", "origin")})
-        route.fulfill(status=response.status_code, body=response.content,
-                      content_type=response.headers.get("content-type", "text/plain"))
-
-    with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=os.environ["VULNTRACE_TEST_BROWSER"])
-        page = browser.new_page(viewport={"width":1440, "height":900})
-        page.route("http://localhost/**", serve)
-        page.goto(f"http://localhost/comparisons?impact={comparison['id']}")
-        page.get_by_label("Changed file",exact=True).select_option("controls.py")
-        expect(page.locator(".source-diff")).to_contain_text("-def owner(a,b): return a == b")
-        expect(page.locator("#notes")).to_contain_text("Check ownership on target")
-        if target_has_run:
-            form = page.locator(".note-form")
-            form.get_by_label("Reviewer").fill("Verifier")
-            form.get_by_label("Note", exact=True).fill("Target result inspected.")
-            form.get_by_role("button", name="Save note").press("Enter")
-            expect(page.locator("#notes article").first).to_contain_text("Target result inspected.")
-        page.get_by_text("Structural relationship changes",exact=True).click()
-        page.get_by_label("Reference state").select_option("retained")
-        expect(page.get_by_text("No matching references.",exact=True)).to_have_count(0)
-        expect(page.locator("details").filter(has=page.get_by_label("Reference state")).get_by_role("cell",name="retained",exact=True).first).to_be_visible()
-        row = page.locator(".comparison-impact tbody tr").filter(has_text="owner")
-        expect(row.locator("td").first).to_contain_text("passed")
-        target = row.locator("td").last
-        if target_has_run:
-            expect(target).to_contain_text("failed")
-        else:
-            expect(target).to_contain_text("No observation")
-            expect(target.get_by_role("link")).to_have_count(0)
-        trace = page.locator(".comparison-inspector a").filter(has_text="Trace component").last
-        trace.click()
-        page.get_by_role("button", name="Trace security impact").click()
-        page.get_by_role("button", name="Inspect requirement owner", exact=True).click()
-        inspector = page.get_by_role("region", name="Inspector")
-        if target_has_run:
-            inspector.get_by_role("link", name="Evidence #").click()
-            page.get_by_role("heading", name="JUnit diagnostic").wait_for()
-            sid = comparison["target_id"]
-            run = client.get(f"/api/snapshots/{sid}/history").json()["verification_runs"][-1]["id"]
-            page.goto(f"http://localhost/graph?sid={sid}&run={run}")
-            page.get_by_label("Relationship", exact=False).select_option("runtime dispatch")
-            page.get_by_role("button",name="Inspect runtime dispatch: invoke to Ownership.check",exact=True).click()
-            expect(page.locator(".graph-inspector")).to_contain_text("test_ops.py::test_owner")
-        else:
-            expect(inspector.get_by_role("link", name="Evidence #")).to_have_count(0)
-        browser.close()
 
 
 @pytest.mark.skipif(not os.getenv("VULNTRACE_TEST_BROWSER"), reason="Set VULNTRACE_TEST_BROWSER to Chromium/Edge")
-def test_browser_intake_review_scan_and_report(pg, tmp_path, monkeypatch):
+def test_browser_upload_review_history_and_source(pg, tmp_path, monkeypatch):
     from playwright.sync_api import sync_playwright
 
     monkeypatch.setenv("VULNTRACE_ARCHIVE_DIR", str(tmp_path / "managed"))
@@ -409,39 +349,12 @@ def test_browser_intake_review_scan_and_report(pg, tmp_path, monkeypatch):
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(url)
-            page.get_by_role("heading", name="No comparisons yet").wait_for()
-            page.goto(url + "/intake")
-            page.get_by_label("Collection name").fill("browser-fixture")
-            page.get_by_label("Repository files").set_input_files({
+            page.get_by_role("heading", name="Review source code").wait_for()
+            page.get_by_label("Source ZIP").set_input_files({
                 "name":"source.zip","mimeType":"application/zip","buffer": zipped([
                     ("ledger.py", "def balance(): return missing_total\n")])})
-            page.get_by_role("button", name="Import snapshot").click()
-            page.wait_for_url("**/inspect/*")
-            snapshot_url = page.url
-            page.get_by_text("Define an invariant", exact=True).click()
-            form = page.locator("[data-json]").first
-            for name, value in [("Key","owner"),("Title","Owner check"),("Requirement","Owner must match"),("Author","operator")]:
-                form.get_by_label(name, exact=True).fill(value)
-            form.get_by_role("button").click()
-            page.wait_for_selector("summary:text('Invariant definitions (1)')")
-            page.get_by_text("Propose a mapping", exact=True).click()
-            form = page.locator("form[data-json]").last
-            form.get_by_label("Dependency component ID", exact=True).fill("1")
-            form.get_by_label("Dependent", exact=True).select_option(label="owner v1")
-            form.get_by_label("Author").fill("operator")
-            form.get_by_label("Reason").fill("Review this function")
-            form.get_by_role("button").click()
-            page.get_by_text("Review a mapping", exact=True).click()
-            form = page.locator("form[data-review]")
-            form.get_by_label("Decision").select_option("confirmed")
-            form.get_by_label("Reviewer").fill("reviewer")
-            form.get_by_label("Reason").fill("Checked function")
-            form.get_by_role("button").click()
-            page.locator(".edge .confirmed").wait_for()
-            page.locator(".edge .node").first.click()
-            page.get_by_role("heading",name="owner v1").wait_for()
-            page.goto(snapshot_url)
-            page.get_by_role("button", name="Run static scan").click()
+            page.get_by_role("button", name="Scan source").click()
+            page.wait_for_url("**/scans/*")
             page.get_by_role("link", name="Review finding #").click()
             finding_url = page.url
             other = browser.new_page()
@@ -460,31 +373,19 @@ def test_browser_intake_review_scan_and_report(pg, tmp_path, monkeypatch):
             other.close()
             save_decision(page, "confirmed")
             page.get_by_role("heading", name="#2 · confirmed").wait_for()
-            page.goto(url + "/history?kind=finding%20review")
-            page.get_by_role("link", name="F821 unresolved by scanner reviewer").click()
-            assert page.url.endswith("#decision-1")
-            page.get_by_role("link", name="Scan 1", exact=True).click()
+            page.goto(url + "/history")
+            page.locator('main a[href="/scans/1"]').click()
             page.get_by_text("Review: confirmed", exact=False).first.wait_for()
             page.get_by_role("link", name="ledger.py:1:").click()
             page.locator("pre.source .selected").wait_for()
             assert "missing_total" in page.locator("pre.source").inner_text()
-            page.goto(snapshot_url)
-            page.get_by_text("Assess this target", exact=True).click()
-            page.get_by_label("Environment digest").fill("a"*64)
-            page.get_by_role("button", name="Save assessment").click()
-            page.get_by_role("button", name="Publish report").click()
-            page.get_by_text("unverified", exact=True).wait_for()
-            assert page.get_by_role("link", name="Download JSON").count() == 1
-            page.goto(url + "/history?kind=report")
-            page.get_by_role("link", name="Assurance report published").click()
-            page.get_by_role("link", name="Download JSON").wait_for()
-            page.goto(url + "/search?q=balance")
-            page.locator(".search-result").first.click()
-            page.get_by_role("heading", name="Source excerpt").wait_for()
-            assert "missing_total" in page.locator(".repo-code-line").all_text_contents()[0]
+            page.goto(url + "/repositories")
+            page.locator('main a[href="/inspect/1"]').click()
+            page.get_by_role("link", name="ledger.py").click()
+            assert "missing_total" in page.locator("pre.source").inner_text()
             for width in (320,390,768,1024,1440):
                 page.set_viewport_size({"width":width,"height":900})
-                for path in ["/", "/intake", "/reports", "/reports/1", "/inspect/1", "/scans/1", "/findings/1"]:
+                for path in ["/", "/repositories", "/history", "/inspect/1", "/scans/1", "/findings/1"]:
                     page.goto(url+path)
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (path,width)
             assert not errors

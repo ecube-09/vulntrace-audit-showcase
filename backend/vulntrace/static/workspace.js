@@ -6,18 +6,23 @@ document.addEventListener("submit", async (event) => {
   const button = form.querySelector("button");
   const output = form.querySelector("output");
   button.disabled = true;
-  output.textContent = "Working…";
+  output.textContent = form.dataset.progress || "Working…";
   try {
     let url = form.dataset.action;
     const options = {method: "POST"};
-    if (form.hasAttribute("data-git-import")) {
+    if (form.hasAttribute("data-github")) {
+      url += "?" + new URLSearchParams({url: form.elements.url.value.trim()});
+      output.textContent = "Downloading repository…";
+    } else if (form.hasAttribute("data-git-import")) {
       url = "/api/workspace/import-git";
       options.headers = {"Content-Type":"application/json"};
       options.body = JSON.stringify(Object.fromEntries(new FormData(form)));
     } else if (form.id === "upload") {
       const file = form.querySelector("[type=file]").files[0];
-      if (!file || file.size > 16 * 1024 * 1024) throw new Error("Choose a ZIP of 16 MiB or less.");
-      url = `/api/archives/${encodeURIComponent(form.elements.collection.value)}`;
+      if (!file) throw new Error("Choose a ZIP file.");
+      const collection = form.elements.collection?.value ||
+        file.name.replace(/\.zip$/i, "").replace(/[^a-zA-Z0-9_-]/g, "-").replace(/^[^a-zA-Z0-9]+/, "").slice(0, 64) || "source";
+      url = `/api/archives/${encodeURIComponent(collection)}`;
       options.headers = {"Content-Type": "application/zip"};
       options.body = file;
     } else if (form.dataset.assess) {
@@ -50,7 +55,14 @@ document.addEventListener("submit", async (event) => {
     const response = await fetch(url, options);
     const data = await response.json();
     if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request rejected. Check the inputs.");
-    if (form.id === "upload" || form.hasAttribute("data-git-import")) location.assign(`/inspect/${data.snapshot_id}`);
+    if (form.hasAttribute("data-scan-upload")) {
+      output.textContent = "Checking stored source…";
+      const scan = await fetch(`/api/snapshots/${data.snapshot_id}/scans`, {method: "POST"});
+      const result = await scan.json();
+      if (!scan.ok) throw new Error(result.detail || "Rule scan did not complete.");
+      location.assign(`/scans/${result.id}`);
+    }
+    else if (form.id === "upload" || form.hasAttribute("data-git-import")) location.assign(`/inspect/${data.snapshot_id}`);
     else if (form.dataset.return) {
       history.replaceState(null, "", form.dataset.return);
       location.reload();

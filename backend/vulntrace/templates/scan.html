@@ -1,14 +1,26 @@
 {% extends "base.html" %}{% block content %}{% set r=saved.report %}
 <p class="crumb"><a href="/inspect/{{ saved.snapshot_id }}">Snapshot {{ saved.snapshot_id }}</a> / Scan {{ saved.id }}</p>
-<div class="intro"><p class="kicker"><i></i> Static observation</p><h1>Scanner findings<span class="period">.</span></h1>
-<p class="lead">{{ r.scanner }} checked {{ r.scanned_files }} source files. Each finding points to the source captured at this commit.</p></div>
+{% if r.rule_scan_id %}
+<div class="intro"><h1>Local model review</h1><p class="lead">{{ r.version }} · {{ r.coverage }} input coverage.
+Reviewed excerpts from {{ r.scanned_files }} of {{ r.indexed_files }} indexed files. <a href="/scans/{{ r.rule_scan_id }}">Original rule scan</a></p>
+<p>Citations were checked against the uploaded lines. A matching quote does not establish that the model’s interpretation is correct.</p>
+{% if r.stopped %}<p>Review stopped: {{ r.stopped }}.</p>{% endif %}
+{% if r.rejected_candidates %}<p>{{ r.rejected_candidates }} suggestions withheld because their citations did not match.</p>{% endif %}
+<details><summary>Reviewed source ranges</summary>{% for item in r.reviewed_ranges %}<p>{{ item.path }}:{{ item.first_line }}–{{ item.last_line }}</p>{% endfor %}</details></div>
+{% else %}
+<div class="intro"><h1>Scanner findings</h1>
+<p class="lead">{{ r.scanner }} checked {{ r.scanned_files }} source files against the configured rules.</p></div>
+<section class="panel"><h2>Local model review</h2><p>Read the stored code for object authorization and sensitive logging concerns, including code that raised no rule findings.</p>
+<form data-action="/api/scans/{{ saved.id }}/model-review" data-next="/scans/" data-progress="Reviewing source with local Ollama. This can take several minutes…">
+<button class="btn">Run local model review</button><output aria-live="polite"></output></form></section>
+{% endif %}
 <section class="panel"><div class="sectionhead"><h2>Findings ({{ saved.total }})</h2><a href="/api/scans/{{ saved.id }}">Scan record ↗</a></div>
 {% if r.advisories %}<p>Offline package-version checks: {% for a in r.advisories %}<a href="{{ a.url }}">{{ a.id }}</a>{% endfor %}. Matches identify affected declarations; they do not verify runtime behavior.</p>{% endif %}
 {% for f in candidates.findings %}<article class="record" id="observation-{{ f.ordinal }}">
 <small>{{ f.rule_id }} · Review: {{ f.status }}</small><h3>{{ f.message }}</h3>
 <a href="/inspect/{{ saved.snapshot_id }}/source?{{ query({'path':f.path,'line':f.line_start}) }}"><code>{{ f.path }}:{{ f.line_start }}{% if f.column_start %}:{{ f.column_start }}{% endif %}</code> →</a>
  · <a href="/findings/{{ f.id }}">Review finding #{{ f.id }}</a></article>
-{% else %}<p>No findings on this page for this rule set.</p>{% endfor %}
+{% else %}<p>No candidates on this page. This is not a security clearance.</p>{% endfor %}
 <div class="pager">{% if page>1 %}<a href="?page={{ page-1 }}">Previous page</a>{% endif %}{% if candidates.next_after_ordinal is not none %}<a href="?page={{ page+1 }}">Next page</a>{% endif %}</div>
 <details><summary>Rules and coverage</summary><p>{{ r.profile }} · {{ r.version }}</p><p>{{ r.rules|join(', ') }}</p>
 {% for lang, count in (r.languages or {}).items() %}<p>{{ lang }}: {{ count }} scanned</p>{% endfor %}

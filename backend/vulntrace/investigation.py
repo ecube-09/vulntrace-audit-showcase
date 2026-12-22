@@ -1,11 +1,11 @@
 """Static observations and citations over stored snapshot bytes."""
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import version
 from io import BytesIO
 import json
 import os
 from pathlib import Path
-import selectors
 import subprocess
 import sysconfig
 from tempfile import TemporaryDirectory
@@ -19,6 +19,8 @@ from . import advisories, graph, impact, languages
 
 
 RULES = "F821,F823,B006,B012,S501,S506"
+OUTPUT_LIMIT = 4 << 20
+SCAN_TIMEOUT = 60
 
 
 def decode(raw: bytes, path: str) -> str:
@@ -51,32 +53,31 @@ def source(c: Connection, sid: int, path: str, line: int, context: int=2) -> dic
 
 
 def diagnostics(folder: Path) -> list:
-    binary = Path(sysconfig.get_path("scripts")) / "ruff"
+    binary = Path(sysconfig.get_path("scripts")) / ("ruff.exe" if os.name == "nt" else "ruff")
     command = [str(binary), "check", "--isolated", "--no-cache", "--ignore-noqa", "--no-respect-gitignore",
                "--target-version=py312", "--select", RULES, "--output-format=json-lines", "."]
-    with subprocess.Popen(command, cwd=folder, env={"PATH": os.defpath, "RAYON_NUM_THREADS": "2"},
-                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
-        try:
-            data = bytearray()
-            deadline = time.monotonic() + 60
-            with selectors.DefaultSelector() as selector:
-                selector.register(proc.stdout, selectors.EVENT_READ)
-                while selector.select(max(0, deadline - time.monotonic())):
-                    chunk = os.read(proc.stdout.fileno(), 65536)
-                    if not chunk:
-                        break
-                    data.extend(chunk)
-                    if len(data) > 4 << 20:
-                        raise graph.Conflict("Scan exceeded the 4 MiB diagnostic limit")
-                else:
-                    raise graph.Conflict("Scan exceeded 60 seconds")
-            if proc.wait(timeout=max(0, deadline - time.monotonic())) not in (0, 1):
-                raise graph.Conflict("Scanner did not complete")
-        except subprocess.TimeoutExpired as exc:
-            raise graph.Conflict("Scan exceeded 60 seconds") from exc
-        finally:
-            if proc.poll() is None:
-                proc.kill()
+    env = {"PATH": os.defpath, "RAYON_NUM_THREADS": "2"}
+    if os.name == "nt":
+        env["SystemRoot"] = os.environ["SystemRoot"]
+    with subprocess.Popen(command, cwd=folder, env=env, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL) as proc:
+        # Windows select() accepts sockets only. Drain the pipe while the main
+        # thread enforces one deadline for both the read and process exit.
+        with ThreadPoolExecutor(max_workers=1) as reader:
+            try:
+                deadline = time.monotonic() + SCAN_TIMEOUT
+                output = reader.submit(proc.stdout.read, OUTPUT_LIMIT + 1)
+                data = output.result(timeout=max(0, deadline - time.monotonic()))
+                if len(data) > OUTPUT_LIMIT:
+                    raise graph.Conflict("Scan exceeded the 4 MiB diagnostic limit")
+                if proc.wait(timeout=max(0, deadline - time.monotonic())) not in (0, 1):
+                    raise graph.Conflict("Scanner did not complete")
+            except (TimeoutError, subprocess.TimeoutExpired) as exc:
+                raise graph.Conflict("Scan exceeded 60 seconds") from exc
+            finally:
+                # Terminate before the executor joins a potentially blocked reader.
+                if proc.poll() is None:
+                    proc.kill()
     return [json.loads(line) for line in data.splitlines()]
 
 

@@ -1,9 +1,8 @@
 """Fixed toy snippets only. Parse as text, never import or execute the samples."""
 import json
-import subprocess
-import sysconfig
 from importlib.metadata import version
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from vulntrace import investigation, languages
 
@@ -49,17 +48,10 @@ def pairs():
 def check(ext, source):
     lang = languages.language("sample." + ext)
     if lang == "python":
-        # Windows select() cannot read the production subprocess pipe. Keep the
-        # same profile but use stdin and communicate for these small literals.
-        binary = Path(sysconfig.get_path("scripts")) / "ruff"
-        result = subprocess.run(
-            [str(binary), "check", "--isolated", "--no-cache", "--ignore-noqa",
-             "--no-respect-gitignore", "--target-version=py312", "--select", investigation.RULES,
-             "--output-format=json-lines", "--stdin-filename", "sample.py", "-"],
-            check=False, input=source, text=True, capture_output=True, timeout=15)
-        if result.returncode not in (0, 1):
-            raise RuntimeError(result.stderr)
-        rows = [json.loads(line) for line in result.stdout.splitlines()]
+        with TemporaryDirectory(prefix="vt-benchmark-") as folder:
+            path = Path(folder)
+            (path / "sample.py").write_text(source, encoding="utf-8")
+            rows = investigation.diagnostics(path)
         if any(row["code"] == "invalid-syntax" for row in rows):
             raise ValueError("Invalid Python fixture")
         return [(row["code"], row["location"]["row"]) for row in rows]

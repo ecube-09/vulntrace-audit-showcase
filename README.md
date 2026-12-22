@@ -29,7 +29,9 @@ Each language has three pairs targeting existing rules and one pair testing weak
 
 Labels assume untrusted parser inputs, TLS configurations used for connections, and tokens intended to be secret. A correct positive requires the expected diagnostic. Any alert on a negative counts as a false positive for this vulnerability task, even if useful as a review prompt. Out-of-profile samples have no assigned diagnostic and the benchmark stops for manual classification if they produce alerts.
 
-This small hand-written set repeats related patterns across languages. Its scores depend on the case mix and cannot predict accuracy in production. Windows cannot use the existing Python scanner's pipe selector, so the benchmark calls Ruff directly with the same rules on stdin. It uses VulnTrace's Tree-sitter diagnostics for the other languages. It excludes ingestion, database storage, advisory matching and model assistance.
+This small hand-written set repeats related patterns across languages. Its scores depend on the case mix and cannot predict accuracy in production. The benchmark uses VulnTrace's production Ruff subprocess for Python and Tree-sitter diagnostics for the other languages. It excludes ingestion, database storage, advisory matching and model assistance.
+
+The Windows rerun reproduced every result from commit `b3e2de5`, which used a direct Ruff stdin workaround. The pipe fix restored execution and left the classification results unchanged. Python scored 8/9 and each other language scored 7/9, including the extra controls.
 
 ### Local review assistant
 
